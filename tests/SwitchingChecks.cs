@@ -9,15 +9,10 @@ internal static class SwitchingChecks
         string wrapper = Path.GetFullPath("OasisRenju.Tools.RenjuEngineSwitch/bin/Release/net8.0/OasisRenju.Tools.RenjuEngineSwitch.dll");
         string exe = Path.ChangeExtension(engineDll, ".exe");
         string baseline = Path.Combine(output, "baseline"); Directory.CreateDirectory(baseline);
-        foreach (string name in new[] { "KifuwarabeRenjuSilicone.exe", "KifuwarabeRenjuSilicone.dll", "KifuwarabeRenjuSilicone.deps.json", "KifuwarabeRenjuSilicone.runtimeconfig.json", "OasisRenju.Rules.dll" })
-            File.Copy(Path.Combine(Path.GetDirectoryName(exe)!, name), Path.Combine(baseline, name));
+        foreach (string file in Directory.EnumerateFiles(Path.GetDirectoryName(exe)!))
+            File.Copy(file, Path.Combine(baseline, Path.GetFileName(file)));
         exe = Path.Combine(baseline, "KifuwarabeRenjuSilicone.exe");
-        // The small fixture uses the test machine's .NET runtime, including when its source is a self-contained release.
-        string runtimeFile = Path.Combine(baseline, "KifuwarabeRenjuSilicone.runtimeconfig.json");
-        var runtime = JsonNode.Parse(File.ReadAllText(runtimeFile))!.AsObject();
-        runtime["runtimeOptions"]!.AsObject().Remove("includedFrameworks");
-        runtime["runtimeOptions"]!["framework"] = new JsonObject { ["name"] = "Microsoft.NETCore.App", ["version"] = "8.0.0" };
-        SwitchingSlots.Atomic(runtimeFile, runtime);
+        // Keep the apphost's runtime layout, including self-contained CoreCLR/host libraries.
         string shelf = Path.Combine(output, "slots");
         SwitchingSlots.Bootstrap(shelf, new("Silicone", exe));
         Check(!File.Exists(Path.Combine(shelf, "engine-switch.json")), "shared slot shelf has no global primary");
@@ -72,8 +67,8 @@ internal static class SwitchingChecks
         var terminal = Directory.EnumerateFiles(archive, "record.json", SearchOption.AllDirectories).First(p => JsonNode.Parse(File.ReadAllText(p))!["result"]!.GetValue<string>() is "black-win" or "white-win" or "draw");
         Check(ArticleCandidates.Pick(Path.GetDirectoryName(terminal)!, archive) is null, "duplicate trajectory does not generate another article candidate");
         string variant = Path.Combine(output, "variant"); Directory.CreateDirectory(variant);
-        foreach (string name in new[] { "KifuwarabeRenjuSilicone.exe", "KifuwarabeRenjuSilicone.dll", "KifuwarabeRenjuSilicone.deps.json", "KifuwarabeRenjuSilicone.runtimeconfig.json", "OasisRenju.Rules.dll" })
-            File.Copy(Path.Combine(Path.GetDirectoryName(exe)!, name), Path.Combine(variant, name));
+        foreach (string file in Directory.EnumerateFiles(Path.GetDirectoryName(exe)!))
+            File.Copy(file, Path.Combine(variant, Path.GetFileName(file)));
         // Benign PE overlay changes identity solely for isolated promotion-policy tests.
         File.AppendAllText(Path.Combine(variant, "KifuwarabeRenjuSilicone.dll"), "policy-test-identity");
         string target = SwitchingSlots.Deploy(shelf, 1, variant);
