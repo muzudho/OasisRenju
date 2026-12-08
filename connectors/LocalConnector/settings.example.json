@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "slots": [2, 3],
+  "intervalSeconds": 1800,
+  "jitterSeconds": 120,
+  "switchRoot": "C:/Users/muzud/AppData/Local/OasisRenju/EngineSwitch",
+  "outputDirectory": "Z:/muzudho-with-ai-agent/OasisRenju/LocalMatch/Continuous"
+}

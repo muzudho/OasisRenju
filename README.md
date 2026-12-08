@@ -2,6 +2,28 @@
 
 Game Oasis 向けの連珠 GUI です。C# と MonoGame で、ローカル PC 上の対局と棋譜レビューを作ります。
 
+## 連珠ローカル対局コネクター
+
+ゲームオアシスの［接続状況］だけで連続自己対局できます。コネクターの画面や観戦を閉じても進行し、ゲームオアシス本体の終了時に停止します。プレイルーム版の連続対局とは別の起動方法です。
+
+```powershell
+./scripts/Publish-LocalConnector.ps1 -Destination artifacts/Renju-Local-Connector -SelfContained -Package -EngineDirectory artifacts/release-v0.4.0-input/Silicone-v0.1.0
+```
+
+`-EngineDirectory` は公開済みエンジン等の publish フォルダーです。エンジンの作業中ソースはビルドしません。作成したフォルダー一式を固定の場所へ置き、ゲームオアシス 4.6.0 以降のコネクター登録画面で `OasisRenju.Connectors.Local.Host.exe` を登録します。コネクター画面の［連続対局を開始］後はロビー・接続状況へ戻れます。接続状況から停止・観戦でき、停止完了まで黒白の子プロセスを回収します。
+
+既定は2系と3系、30分±2分。黒白の主系、棋譜、記事候補、自動昇格条件は既存の連続対局と共通です。同じ系統棚を使う別ウィンドウ・ロビーでの連続対局の二重起動を拒否します。初期の1〜3系は同じ本体です。
+
+保護ソフトが切替ラッパーとエンジンをそれぞれ起動検査する場合に備え、初期化だけ最大5分待ちます。接続状況には待機中と起動待ちの説明を出し、その間も停止できます。着手の応答期限は15秒のままです。5分で初期化できなければエラーとして停止し、棋譜と通信ログを残します。
+
+設定は `%LOCALAPPDATA%/OasisRenju/Connector/settings.local.json`。停止中に［設定 JSON を読み込む］から保存先・系統・間隔を変更できます。同梱の `settings.example.json` は NAS `Z:/muzudho-with-ai-agent/OasisRenju/LocalMatch/Continuous` の例です。環境に合わせて絶対パスを修正してください。既存棋譜は自動移動せず、新規保存先の棋譜だけを記事候補・昇格の集計に使います。既存の保存先は `%LOCALAPPDATA%/OasisRenju/LocalMatch/Continuous/`、コネクターの診断ログはその中の `ConnectorLogs/` です。
+
+実パッケージのロードと、描画・画面更新なしでの2局完了、観戦の開閉、黒白別プロセス、二重起動の拒否、停止・棋譜の合法再生は次のチェックで検証します。
+
+```powershell
+dotnet run --project OasisRenju.Connectors.Local.Checks -c Release -- artifacts/Renju-Local-Connector
+```
+
 ## 人間対エンジン「連珠ローカルマッチ」
 
 ### 配布 ZIP から使う

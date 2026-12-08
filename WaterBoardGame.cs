@@ -208,7 +208,7 @@ internal sealed partial class WaterBoardGame : Game
         {
             Line(Position(0, i), Position(14, i), Aqua * .32f);
             Line(Position(i, 0), Position(i, 14), Aqua * .32f);
-            Label(((char)('A' + i)).ToString(), (int)(Left + i * Step - 5), 134, 12, Mist);
+            Label(((char)('A' + i)).ToString(), (int)(Left + i * Step - 5), (int)(Top + 14 * Step + 10), 12, Mist);
             Label((15 - i).ToString(), 80, (int)(Top + i * Step - 8), 11, Mist);
         }
         foreach (var p in new Point[] { new(3,3), new(11,3), new(7,7), new(3,11), new(11,11) }) Disc(disc, Position(p.X, p.Y), 3, Aqua * .8f);

@@ -3,10 +3,10 @@ using System.Text.Json.Nodes;
 
 internal static class SwitchingChecks
 {
-    public static async Task Run(string output, string engineDll)
+    public static async Task Run(string output, string engineDll, string? publishedWrapper = null)
     {
         void Check(bool ok, string label) { if (!ok) throw new Exception(label); Console.WriteLine("PASS " + label); }
-        string wrapper = Path.GetFullPath("OasisRenju.Tools.RenjuEngineSwitch/bin/Release/net8.0/OasisRenju.Tools.RenjuEngineSwitch.dll");
+        string wrapper = Path.GetFullPath(publishedWrapper ?? "OasisRenju.Tools.RenjuEngineSwitch/bin/Release/net8.0/OasisRenju.Tools.RenjuEngineSwitch.dll");
         string exe = Path.ChangeExtension(engineDll, ".exe");
         string baseline = Path.Combine(output, "baseline"); Directory.CreateDirectory(baseline);
         foreach (string file in Directory.EnumerateFiles(Path.GetDirectoryName(exe)!))
@@ -45,14 +45,14 @@ internal static class SwitchingChecks
         {
             series.Tick(); var first = series.Match!;
             Check(series.NextDue >= now.AddMinutes(28) && series.NextDue <= now.AddMinutes(32), "30-minute jitter remains within plus/minus two minutes");
-            var deadline = DateTime.UtcNow.AddSeconds(130);
+            var deadline = DateTime.UtcNow.AddSeconds(330);
             while (series.CompletedRounds < 1 && series.Error is null && DateTime.UtcNow < deadline) { series.Tick(); await Task.Delay(2); }
             Check(series.Error is null && series.CompletedRounds == 1, "continuous runner completes its first game");
             Check(series.LastCandidate is not null && File.Exists(series.LastCandidate), "novel game produces a local article candidate");
             series.Tick(); Check(ReferenceEquals(series.Match, first), "continuous runner waits rather than starting overlapping games");
             now = series.NextDue.AddSeconds(1); series.Tick();
             Check(!ReferenceEquals(series.Match, first), "due time starts exactly the next game");
-            deadline = DateTime.UtcNow.AddSeconds(130);
+            deadline = DateTime.UtcNow.AddSeconds(330);
             while (series.Match!.ProcessId(1) is null || series.Match.ProcessId(2) is null || series.Match.Position.Moves.Count == 0)
             { if (series.Error is not null || DateTime.UtcNow > deadline) throw new Exception(series.Error ?? "Initialization timeout"); series.Tick(); await Task.Delay(2); }
             var running = JsonNode.Parse(File.ReadAllText(Path.Combine(series.Match.RecordDirectory, "record.json")))!;

@@ -29,7 +29,7 @@ try
             if (type != "hello" || request["protocol"]?.GetValue<string>() != "renju-json-v1") throw new FormatException("Send hello before go.");
             // hello is the match's initialization boundary. Pin this child until quit/EOF.
             launch = control.Start(slot);
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(110));
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(4));
             await launch.Process.StandardInput.WriteLineAsync(line.AsMemory(), timeout.Token);
             await launch.Process.StandardInput.FlushAsync(timeout.Token);
             var response = await launch.Process.StandardOutput.ReadLineAsync(timeout.Token) ?? throw new IOException("Engine closed before ready.");

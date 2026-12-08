@@ -19,6 +19,19 @@ if (args.Length > 1 && args[0] == "--records")
 }
 
 if (args is ["--fake-stall"]) { await Task.Delay(TimeSpan.FromMinutes(5)); return; }
+if (args is ["--startup-cancel"])
+{
+    var startupWatch = new System.Diagnostics.Stopwatch();
+    bool cancelled = false;
+    await using (var child = new EngineClient(new("Startup cancellation fixture", Assembly.GetExecutingAssembly().Location, "--fake-stall"), _ => { }))
+    {
+        startupWatch.Start();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
+        try { await child.Initialize(deadline.Token); } catch (OperationCanceledException) { cancelled = true; }
+    }
+    if (!cancelled || startupWatch.Elapsed > TimeSpan.FromSeconds(5)) throw new Exception("Startup cancellation was not prompt");
+    Console.WriteLine("PASS extended startup wait remains promptly cancellable"); return;
+}
 if (args is ["--fake-illegal"] or ["--fake-exit"] or ["--fake-bad-protocol"] or ["--fake-occupied"])
 {
     while (Console.ReadLine() is { } line)
@@ -244,7 +257,7 @@ var catalog = JsonNode.Parse(File.ReadAllText(catalogPath))!;
 Require(catalog["engines"]!.AsArray().Count == 2 && catalog["unknown"]!.GetValue<bool>() && catalog["gtpParticipationDefaults"]!["existing"]!["custom"]!.GetValue<int>() == 42, "registration idempotent and preserves existing settings");
 Require(File.ReadAllText(catalogPath + ".before-renju.bak") == original, "registration backup");
 var sessionPath = AppLog.CurrentPath!;
-await SwitchingChecks.Run(Path.Combine(root, "switching"), enginePath);
+await SwitchingChecks.Run(Path.Combine(root, "switching"), enginePath, args.Length > 1 ? args[1] : null);
 AppLog.Stop(0);
 string session = File.ReadAllText(sessionPath);
 Require(session.Contains("match.human.illegal") && session.Contains("match.engine.error") && session.Contains("match.aborted"), "session traces rejected moves, engine errors and close");

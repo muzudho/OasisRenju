@@ -10,6 +10,7 @@ internal sealed class ContinuousMatches : IDisposable
     private readonly TimeSpan interval, jitter;
     private readonly int moveDelay;
     private readonly FileStream lease;
+    private readonly FileStream? shelfLease;
     private readonly string blackInstance, whiteInstance;
     private State state;
     private bool disposed;
@@ -33,6 +34,9 @@ internal sealed class ContinuousMatches : IDisposable
         statePath = Path.Combine(this.archive, "continuous-state.json");
         try
         {
+            Directory.CreateDirectory(this.root);
+            // One scheduler per shared black/white control pair, including other windows or lobbies.
+            shelfLease = new(Path.Combine(this.root, "continuous-runner.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             blackInstance = SwitchingSlots.SyncInstance(this.root, "black", slots[0]);
             whiteInstance = SwitchingSlots.SyncInstance(this.root, "white", slots[1]);
             BlackPrimary = SwitchingSlots.Primary(blackInstance); WhitePrimary = SwitchingSlots.Primary(whiteInstance);
@@ -51,7 +55,7 @@ internal sealed class ContinuousMatches : IDisposable
             }
             Save();
         }
-        catch { lease.Dispose(); throw; }
+        catch { shelfLease?.Dispose(); lease.Dispose(); throw; }
     }
     private DateTimeOffset Schedule() => clock() + interval + TimeSpan.FromTicks((long)((random.NextDouble() * 2 - 1) * jitter.Ticks));
     private void Save() => SwitchingSlots.Atomic(statePath, state);
@@ -100,6 +104,6 @@ internal sealed class ContinuousMatches : IDisposable
                 state = state with { ActiveRecord = null, Round = state.Round + 1, NextDueUtc = state.NextDueUtc <= clock() ? Schedule() : state.NextDueUtc }; Save();
             }
         }
-        finally { lease.Dispose(); }
+        finally { shelfLease?.Dispose(); lease.Dispose(); }
     }
 }

@@ -5,11 +5,11 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>0.4.0</Version>
+    <Version>0.4.1</Version>
     <GameOasisRoot Condition="'$(GameOasisRoot)' == ''">$(MSBuildThisFileDirectory)../KifuwarabeGo2026</GameOasisRoot>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="OasisRenju.Rules/**/*.cs;OasisRenju.Tools.*/**/*.cs;tests/**/*.cs;artifacts/**/*.cs" />
+    <Compile Remove="OasisRenju.Rules/**/*.cs;OasisRenju.Tools.*/**/*.cs;OasisRenju.Connectors.*/**/*.cs;tests/**/*.cs;artifacts/**/*.cs" />
     <ProjectReference Include="OasisRenju.Rules/OasisRenju.Rules.csproj" />
     <!-- Same public launch contract used by OasisShogi; no platform implementation is copied. -->
     <Compile Include="$(GameOasisRoot)/GameOasis.Shared/LocalApplications/LocalApplication.cs" Link="Integration/LocalApplication.cs" />

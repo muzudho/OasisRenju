@@ -23,7 +23,8 @@ internal sealed class LocalMatch : IDisposable
     public string PlayerName(int colour) => sides[colour - 1].Name;
     public int? ProcessId(int colour) => sides[colour - 1].Client?.ProcessId;
     public string? Result { get; private set; }
-    public string Notice { get; private set; } = "エンジンを準備しています…";
+    public string Notice { get; private set; } = "エンジンの起動待ちです（最大5分・停止できます）";
+    public bool IsInitializing => !initialized && Result is null;
     public bool Busy => pending is not null;
     public bool Paused { get; private set; }
     public bool HumanTurn => Result is null && initialized && !Busy && sides[Position.Turn - 1].Engine is null;
@@ -117,7 +118,7 @@ internal sealed class LocalMatch : IDisposable
             catch (Exception e) when (e is not OutOfMemoryException)
             {
                 AppLog.Error("match.engine.error", e);
-                Finish("error", e is OperationCanceledException ? "エンジン応答が時間内に届きませんでした" : "エンジン通信エラー: " + e.Message);
+                Finish("error", e is OperationCanceledException ? !initialized ? "エンジンの起動が5分以内に完了しませんでした。保護ソフトの通知と通信ログを確認してください。" : "エンジン応答が時間内に届きませんでした" : "エンジン通信エラー: " + e.Message);
             }
         }
         if (initialized && Result is null && pending is null && sides[Position.Turn - 1].Client is { } client && Environment.TickCount64 >= nextMoveAt)

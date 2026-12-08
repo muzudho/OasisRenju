@@ -2,4 +2,6 @@
   <Project Path="OasisRenju.csproj" />
   <Project Path="OasisRenju.Rules/OasisRenju.Rules.csproj" />
   <Project Path="OasisRenju.Tools.RenjuEngineSwitch/OasisRenju.Tools.RenjuEngineSwitch.csproj" />
+  <Project Path="OasisRenju.Connectors.Local.Gui/OasisRenju.Connectors.Local.Gui.csproj" />
+  <Project Path="OasisRenju.Connectors.Local.Host/OasisRenju.Connectors.Local.Host.csproj" />
 </Solution>

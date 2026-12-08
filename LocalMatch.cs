@@ -110,7 +110,9 @@ internal sealed class EngineClient : IAsyncDisposable
     public async Task Initialize(CancellationToken cancellation)
     {
         AppLog.Write("engine.initialize.begin", new { side, pid = ProcessId });
-        using var reply = await Exchange(new { type = "hello", protocol = "renju-json-v1" }, TimeSpan.FromSeconds(120), cancellation);
+        // A switching wrapper and its child can each be held at process startup by antivirus scanning.
+        // Only initialization gets this budget; move responses retain their shorter deadline.
+        using var reply = await Exchange(new { type = "hello", protocol = "renju-json-v1" }, TimeSpan.FromMinutes(5), cancellation);
         var root = reply.RootElement;
         if (root.GetProperty("type").GetString() != "ready" || root.GetProperty("protocol").GetString() != "renju-json-v1") throw new IOException("連珠用の通信仕様に対応していません");
         Name = root.GetProperty("name").GetString() ?? "Unknown";
