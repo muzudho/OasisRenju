@@ -8,12 +8,12 @@ using Keys = Microsoft.Xna.Framework.Input.Keys;
 using ButtonState = Microsoft.Xna.Framework.Input.ButtonState;
 using D = System.Drawing;
 
-internal sealed class WaterBoardGame : Game
+internal sealed partial class WaterBoardGame : Game
 {
     private const int Width = 1200, Height = 850;
     private const float Left = 100, Top = 156, Step = 36;
     private static readonly Color Mist = new(174, 209, 211), Bright = new(227, 242, 235), Gold = new(224, 190, 130), Aqua = new(89, 211, 199);
-    private readonly BoardRecord record = new();
+    private BoardRecord record = new();
     private readonly string? capture;
     private SpriteBatch batch = null!;
     private Texture2D pixel = null!, disc = null!, blackStone = null!, whiteStone = null!;
@@ -31,9 +31,11 @@ internal sealed class WaterBoardGame : Game
     private readonly Rectangle[] buttons = [new(92, 790, 116, 36), new(218, 790, 116, 36), new(344, 790, 116, 36), new(470, 790, 182, 36)];
     private readonly Rectangle demoButton = new(760, 686, 160, 40), clearButton = new(934, 686, 160, 40);
 
-    public WaterBoardGame(bool demo, string? capture)
+    public WaterBoardGame(bool demo, string? capture, bool localMatch = false, IReadOnlyList<EngineSpec>? engines = null, bool playSmoke = false)
     {
         this.capture = capture;
+        this.playSmoke = playSmoke;
+        if (localMatch) InitializeRoom(engines);
         _ = new GraphicsDeviceManager(this) { PreferredBackBufferWidth = Width, PreferredBackBufferHeight = Height };
         Window.Title = "OasisRenju · 夜の水盤";
         Window.AllowUserResizing = true;
@@ -82,6 +84,13 @@ internal sealed class WaterBoardGame : Game
         mouse = new((m.X - viewport.X) * Width / (float)Math.Max(1, viewport.Width), (m.Y - viewport.Y) * Height / (float)Math.Max(1, viewport.Height));
         bool pressed = m.LeftButton == ButtonState.Pressed && lastMouse.LeftButton == ButtonState.Released;
         bool Key(Keys key) => k.IsKeyDown(key) && lastKeys.IsKeyUp(key);
+        TickRoom();
+        if (roomSetup)
+        {
+            if (IsActive) UpdateSetup(pressed);
+            lastMouse = m; lastKeys = k;
+            base.Update(gameTime); return;
+        }
         if (IsActive)
         {
             if (Key(Keys.Left)) record.Seek(record.Cursor - 1);
@@ -93,10 +102,11 @@ internal sealed class WaterBoardGame : Game
                 if (timeline.Contains(mouse)) dragging = true;
                 for (int i = 0; i < buttons.Length; i++) if (buttons[i].Contains(mouse))
                     record.Seek(i switch { 0 => 0, 1 => record.Cursor - 1, 2 => record.Cursor + 1, _ => record.Moves.Count });
-                if (demoButton.Contains(mouse)) { record.Demo(); rippleStart = -10; }
-                if (clearButton.Contains(mouse)) { record.Clear(); rippleStart = -10; }
+                if (demoButton.Contains(mouse)) { if (match is null) record.Demo(); else match.HumanMove(OasisRenju.Rules.Move.Pass); rippleStart = -10; }
+                if (clearButton.Contains(mouse)) { if (match is null) record.Clear(); else match.Resign(); rippleStart = -10; }
+                if (match is not null && backToSetup.Contains(mouse)) ReturnToSetup();
                 int x = (int)MathF.Round((mouse.X - Left) / Step), y = (int)MathF.Round((mouse.Y - Top) / Step);
-                if (Vector2.Distance(mouse, Position(x, y)) < Step * .46f && record.Place(x, y))
+                if (x >= 0 && x < 15 && y >= 0 && y < 15 && Vector2.Distance(mouse, Position(x, y)) < Step * .46f && (match is null ? !roomSetup && record.Place(x, y) : match.HumanMove(new(x, y))))
                 { ripple = Position(x, y); rippleStart = seconds; }
             }
             if (dragging && m.LeftButton == ButtonState.Pressed)
@@ -169,6 +179,8 @@ internal sealed class WaterBoardGame : Game
         Label("LOCAL BOARD   /   15 × 15", 858, 51, 16, Gold);
         Line(new(70, 110), new(1130, 110), Mist * .2f);
 
+        if (roomSetup) { DrawSetup(); FinishDraw(); return; }
+
         Fill(new(69, 125, 566, 566), new(7, 22, 32));
         for (int y = 0; y < 550; y += 2)
             Fill(new(77, 133 + y, 550, 2), Color.Lerp(new(24, 69, 77), new(13, 44, 56), y / 550f));
@@ -191,31 +203,35 @@ internal sealed class WaterBoardGame : Game
         for (int i = 0; i < record.Cursor; i++)
         {
             var move = record.Moves[i]; var p = Position(move.X, move.Y);
+            if (move.X < 0) continue;
             Disc(disc, p + new Vector2(2, 4), 17, Color.Black * .38f);
             Disc(i % 2 == 0 ? blackStone : whiteStone, p, 15.7f, Color.White);
             if (i == record.Cursor - 1) { Circle(p, 19, Gold * .9f, 1.4f); Disc(disc, p, 2.1f, i % 2 == 0 ? Gold : new Color(45, 87, 91)); }
         }
         int hx = (int)MathF.Round((mouse.X - Left) / Step), hy = (int)MathF.Round((mouse.Y - Top) / Step);
-        if (IsActive && hx >= 0 && hx < 15 && hy >= 0 && hy < 15 && record.Cursor == record.Moves.Count && record.StoneAt(hx, hy) == 0)
+        if (IsActive && hx >= 0 && hx < 15 && hy >= 0 && hy < 15 && record.Cursor == record.Moves.Count && record.StoneAt(hx, hy) == 0 && (match is null || match.HumanTurn))
         { Disc(record.Cursor % 2 == 0 ? blackStone : whiteStone, Position(hx, hy), 15.7f, Color.White * .4f); Circle(Position(hx, hy), 19, Aqua * .5f); }
 
         Label("T H E   P L A Y E R S", 760, 139, 15, Aqua);
         for (int i = 0; i < 2; i++)
         {
             int y = 180 + i * 126;
-            Fill(new(748, y, 358, 108), record.Cursor % 2 == i ? new(24, 60, 67) : new(14, 35, 46));
-            if (record.Cursor % 2 == i) Fill(new(748, y, 3, 108), Aqua);
+            bool turn = match is null ? record.Cursor % 2 == i : match.Result is null && match.Position.Turn == i + 1;
+            Fill(new(748, y, 358, 108), turn ? new(24, 60, 67) : new(14, 35, 46));
+            if (turn) Fill(new(748, y, 3, 108), Aqua);
             Disc(i == 0 ? blackStone : whiteStone, new(790, y + 48), 23, Color.White);
             Label(i == 0 ? "黒  /  OBSIDIAN" : "白  /  PEARL", 831, y + 16, 18, Bright);
-            Label("ローカルプレイヤー", 831, y + 47, 16, Mist);
-            Label(record.Cursor % 2 == i ? "● 手番" : "待機", 831, y + 76, 13, record.Cursor % 2 == i ? Aqua : Mist * .5f);
+            Label(match is null ? "ローカルプレイヤー" : match.HumanColour == i + 1 ? "あなた" : Short(match.EngineName, 24), 831, y + 47, 16, Mist);
+            Label(turn ? "● 手番" : "待機", 831, y + 76, 13, turn ? Aqua : Mist * .5f);
         }
         Label($"{record.Cursor:000}", 756, 455, 58, Bright);
         Label($"/ {record.Moves.Count:000} 手", 893, 490, 20, Mist);
-        Label(record.Cursor == record.Moves.Count ? "盤の交点をクリックして着手" : "棋譜を閲覧中 · ［最新へ］で再開", 760, 551, 18, Gold);
-        Label("自由配置の GUI プレビュー", 760, 596, 16, Bright);
-        Label("勝敗・禁手・珠型の判定は今後対応。", 760, 624, 15, Mist);
-        Button(demoButton, "デモ棋譜"); Button(clearButton, "盤をクリア");
+        Label(record.Cursor == record.Moves.Count ? match is null ? "盤の交点をクリックして着手" : Short(match.Notice, 23) : "棋譜を閲覧中 · ［最新へ］で再開", 760, 551, 17, Gold);
+        Label(match is null ? "自由配置の GUI プレビュー" : "連珠 · 中央開始 / 黒の禁手あり", 760, 596, 16, Bright);
+        Label(match is null ? "勝敗・禁手・珠型の判定は今後対応。" : "簡易開始方式 · タラグチ10は今後対応", 760, 624, 15, Mist);
+        Button(demoButton, match is null ? "デモ棋譜" : "パス", match is null || (match.HumanTurn && match.Position.Moves.Count >= 3 && record.Cursor == record.Moves.Count));
+        Button(clearButton, match is null ? "盤をクリア" : "投了", match?.Result is null);
+        if (match is not null) Button(backToSetup, "対局準備へ");
         Label("M O V E   T I M E L I N E", 90, 709, 13, Aqua);
         Line(new(timeline.Left, 761), new(timeline.Right, 761), Mist * .25f, 2);
         float progress = record.Moves.Count == 0 ? 0 : record.Cursor / (float)record.Moves.Count;
@@ -229,8 +245,14 @@ internal sealed class WaterBoardGame : Game
         Button(buttons[2], "次へ  >", record.Cursor < record.Moves.Count); Button(buttons[3], "最新へ  >|", record.Cursor < record.Moves.Count);
         Label("← →  一手ずつ     Home / End  最初・最新", 760, 782, 14, Mist);
         Label("OASIS RENJU   ·   WATER GARDEN / 01", 760, 810, 12, Aqua * .6f);
+        FinishDraw();
+        base.Draw(gameTime);
+    }
+
+    private void FinishDraw()
+    {
         batch.End();
-        if (capture is not null && ++frames == 3)
+        if (capture is not null && ++frames >= 3 && (!playSmoke || (match?.Record.Moves.Count >= 2)))
         {
             Directory.CreateDirectory(Path.GetDirectoryName(capture)!);
             using var stream = File.Create(capture); canvas.SaveAsPng(stream, Width, Height);
@@ -238,11 +260,11 @@ internal sealed class WaterBoardGame : Game
         }
         GraphicsDevice.SetRenderTarget(null); GraphicsDevice.Clear(new Color(5, 13, 23));
         batch.Begin(samplerState: SamplerState.LinearClamp); batch.Draw(canvas, Viewport(), Color.White); batch.End();
-        base.Draw(gameTime);
     }
 
     protected override void UnloadContent()
     {
+        match?.Dispose();
         foreach (var texture in text.Values) texture.Dispose();
         canvas.Dispose(); pixel.Dispose(); disc.Dispose(); blackStone.Dispose(); whiteStone.Dispose(); batch.Dispose();
         base.UnloadContent();

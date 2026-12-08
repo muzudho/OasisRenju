@@ -2,12 +2,43 @@
 
 Game Oasis 向けの連珠 GUI です。C# と MonoGame で、ローカル PC 上の対局と棋譜レビューを作ります。
 
+## 人間対エンジン「連珠ローカルマッチ」
+
+Windows と .NET 8 Desktop Runtime が必要です（開発には .NET SDK 8 以降）。隣に `KifuwarabeRenjuSilicone` と `KifuwarabeGo2026` のチェックアウトを置きます。
+
+```powershell
+# GUI と Silicone を配置。初回、またはソース更新後に実行
+./scripts/Publish-LocalMatch.ps1
+# 単独で起動
+./artifacts/OasisRenju-LocalMatch/OasisRenju.exe
+# ゲームオアシスのエンジン一覧・ロビーの両方へ登録する場合
+./scripts/Publish-LocalMatch.ps1 -Register
+```
+
+準備画面であなたの黒白を選び、［対局をはじめる］を押します。初期値は「あなたが黒、Silicone が白」です。黒の初手は中央 H8。以後は交点をクリックして着手します。
+初版の Silicone は近くの合法手をランダムに選び、先読みや勝ちを狙う探索はまだ行いません。
+
+ゲームオアシス 4.6.0 以降では、登録後のロビーに［連珠ローカルマッチ］が現れます。起動中のロビーに反映されない場合は開き直してください。既存のエンジン一覧のバックアップは `GtpEngines/gtp-engine-list.json.before-renju.bak` に作ります。他の登録や囲碁用設定は保持します。
+別設定のロビーには `-Register -DataDirectory <設定フォルダー>` を指定します。
+
+ロビーから渡された登録済みエンジン・コンピューターのエントリーを候補として表示し、クリックで順に選びます。引数と作業フォルダーも引き継ぎます。GTP/USI のみ確認済みの候補は表示しません。未確認候補は選べますが、開始時に `renju-json-v1` の応答を確認します。今回の版はエントリーのオプション設定に対応せず、設定のあるエントリーは開始時にエラーとして記録します。Silicone 本体の登録を選んでください。
+
+### 今回の対局ルール
+
+15路盤・色固定・黒が中央から開始する簡易開始方式です。黒の三々・四々・長連を検査し、人間の禁手は置く前に拒否します。エンジンの反則手はエンジンの負けです。黒は五連、白は五連以上で勝ちます。黒の五連は同時にできる禁手より優先します。三々は直四へ伸ばす手自体の禁手も再帰的に調べます。
+判定の参照先は [RIF 国際ルール 3・9](https://www.renju.net/rifrules/) です。**タラグチ10などの正式な開始手順はまだ実装していません。**
+
+最初の3手を除いてパス可能で、連続2パス・満盤は引き分けです。［投了］で終局します。持ち時間なしで、エンジン初期化の待機は120秒、着手応答は15秒が上限です。通信異常は対局エラーとして保存します。
+対局中も棋譜を戻せます。閲覧中は着手できず、エンジンの応答が来ても表示局面を維持します。［最新へ］で続行します。
+
+終局・中断時の保存先は `%LOCALAPPDATA%/OasisRenju/LocalMatch/Records/<日時-ID>/` です。`record.json` に開始方式・対局者・エンジン名と版・着手・結果を、`engine.log` に通信を保存します。［対局準備へ］で中断保存して次の一局を準備できます。ウィンドウを閉じると子エンジンも終了します。保存したファイルを GUI で開き直す機能は今後対応します。
+
 ## GUI プレビュー「夜の水盤」
 
 深い青緑の水盤、黒曜石と真珠をイメージした石、着手の波紋、ゆっくり浮かぶ光を描画します。画像素材のダウンロードは不要です。Windows と .NET 8 SDK 以降で起動できます。
 
 ```powershell
-dotnet run
+dotnet run -- --board
 dotnet run -- --demo
 ```
 
@@ -18,14 +49,21 @@ dotnet run -- --demo
 - ［デモ棋譜］：サンプル局面に置き換えます。［盤をクリア］：全着手を消します。どちらも現在の棋譜を置き換えます。
 - ウィンドウはサイズ変更可能です。縦横比を保ち、クリック位置も追従します。
 
-現段階は自由配置の GUI プレビューです。勝敗・黒の禁手・タラグチ10の開始手順、エンジン接続、棋譜のファイル保存、ゲームオアシスへの登録は未実装です。終了すると棋譜は失われます。
+`--board` / `--demo` は従来の自由配置プレビューです。このモードではルール判定せず、終了すると棋譜は失われます。通常の起動または `--local-match` が人間対エンジンの入口です。
 
 ```powershell
 # 棋譜モデルのチェック（画面は開きません）
 dotnet run -- --checks
 # デモ画面を PNG に保存して終了（描画可能なデスクトップが必要）
 dotnet run -- --capture artifacts/water-board.png
+# 実エンジン通信・合法手・終局・人間の黒白・中断・異常応答・登録を検証
+dotnet run --project tests/OasisRenju.Checks.csproj -c Release
+# 準備画面、および人間初手に実エンジンが応答した画面を保存して終了
+dotnet run -- --capture-room artifacts/local-match-setup.png
+dotnet run -- --play-smoke artifacts/local-match-playing.png
 ```
+
+`OasisRenju.Rules` がルール判定を所有し、GUI と Silicone が同じライブラリーを参照します。ゲームオアシスとの起動契約は OasisShogi と同じ公開ソース `GameOasis.Shared/LocalApplications/LocalApplication.cs` をリンクします。本体のソースは変更しません。別配置の場合は `-p:GameOasisRoot=<KifuwarabeGo2026のパス>` を指定できます。
 
 ## 初版の目標
 

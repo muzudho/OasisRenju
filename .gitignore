@@ -12,3 +12,4 @@ artifacts/
 # ローカル実行ログ・クラッシュダンプ
 *.log
 *.dmp
+*.local.json

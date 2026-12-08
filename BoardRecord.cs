@@ -19,6 +19,7 @@ internal sealed class BoardRecord
         return true;
     }
     public void Seek(int cursor) => Cursor = Math.Clamp(cursor, 0, Moves.Count);
+    public void Append(Move move) { Moves.Add(move); Cursor = Moves.Count; }
     public void Clear() { Moves.Clear(); Cursor = 0; }
     public void Demo()
     {

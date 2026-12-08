@@ -5,8 +5,14 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <GameOasisRoot Condition="'$(GameOasisRoot)' == ''">$(MSBuildThisFileDirectory)../KifuwarabeGo2026</GameOasisRoot>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="OasisRenju.Rules/**/*.cs;tests/**/*.cs;artifacts/**/*.cs" />
+    <ProjectReference Include="OasisRenju.Rules/OasisRenju.Rules.csproj" />
+    <!-- Same public launch contract used by OasisShogi; no platform implementation is copied. -->
+    <Compile Include="$(GameOasisRoot)/GameOasis.Shared/LocalApplications/LocalApplication.cs" Link="Integration/LocalApplication.cs" />
+    <None Update="local-app.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" />
   </ItemGroup>
 </Project>
