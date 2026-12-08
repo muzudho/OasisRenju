@@ -12,6 +12,12 @@ internal static class SwitchingChecks
         foreach (string name in new[] { "KifuwarabeRenjuSilicone.exe", "KifuwarabeRenjuSilicone.dll", "KifuwarabeRenjuSilicone.deps.json", "KifuwarabeRenjuSilicone.runtimeconfig.json", "OasisRenju.Rules.dll" })
             File.Copy(Path.Combine(Path.GetDirectoryName(exe)!, name), Path.Combine(baseline, name));
         exe = Path.Combine(baseline, "KifuwarabeRenjuSilicone.exe");
+        // The small fixture uses the test machine's .NET runtime, including when its source is a self-contained release.
+        string runtimeFile = Path.Combine(baseline, "KifuwarabeRenjuSilicone.runtimeconfig.json");
+        var runtime = JsonNode.Parse(File.ReadAllText(runtimeFile))!.AsObject();
+        runtime["runtimeOptions"]!.AsObject().Remove("includedFrameworks");
+        runtime["runtimeOptions"]!["framework"] = new JsonObject { ["name"] = "Microsoft.NETCore.App", ["version"] = "8.0.0" };
+        SwitchingSlots.Atomic(runtimeFile, runtime);
         string shelf = Path.Combine(output, "slots");
         SwitchingSlots.Bootstrap(shelf, new("Silicone", exe));
         Check(!File.Exists(Path.Combine(shelf, "engine-switch.json")), "shared slot shelf has no global primary");

@@ -6,7 +6,8 @@ Game Oasis 向けの連珠 GUI です。C# と MonoGame で、ローカル PC �
 
 ### 配布 ZIP から使う
 
-[GitHub Releases](https://github.com/muzudho/OasisRenju/releases) の `OasisRenju-v0.2.0-win-x64.zip` をすべて固定のフォルダーへ展開してください。Windows x64 用で、.NET ランタイムと Silicone を同梱しています。
+[GitHub Releases](https://github.com/muzudho/OasisRenju/releases/tag/v0.4.0) の `OasisRenju-v0.4.0-win-x64.zip` をすべて固定のフォルダーへ展開してください。Windows x64 用で、.NET ランタイム・Silicone v0.1.0・連珠用切替ラッパーを同梱しています。
+**連続対局は `Start-Continuous.cmd` →［連続対局を開始］**で始められます。アプリ起動中に30分±2分で巡回します。詳しい開始手順・保存先は同梱の `START-HERE.txt` を参照してください。
 `Register-GameOasis.cmd` を実行すると、ゲームオアシスのエンジン一覧とロビーへ登録します。ゲームオアシス 4.6.0 以降で［連珠ローカルマッチ］を開いてください。
 単独起動は `Start-LocalMatch.cmd` または `OasisRenju.exe`。手動登録の手順は同梱の `START-HERE.txt` にあります。Release の `zip.sha256` ファイルで ZIP の検証ができます。
 
@@ -22,7 +23,9 @@ Windows と .NET 8 Desktop Runtime が必要です（開発には .NET SDK 8 以
 # ゲームオアシスのエンジン一覧・ロビーの両方へ登録する場合
 ./scripts/Publish-LocalMatch.ps1 -Register
 # ランタイム同梱の配布 ZIP と SHA-256 を新しいフォルダーへ作成
-./scripts/Publish-LocalMatch.ps1 -Destination artifacts/releases/OasisRenju-v0.2.0-win-x64 -SelfContained -Package
+./scripts/Publish-LocalMatch.ps1 -Destination artifacts/releases/OasisRenju-v0.4.0-win-x64 -SelfContained -Package
+# 公開済みエンジンの配置を固定して同梱する場合
+./scripts/Publish-LocalMatch.ps1 -Destination artifacts/releases/OasisRenju-v0.4.0-win-x64 -SelfContained -Package -EngineDirectory ../KifuwarabeRenjuSilicone/artifacts/release-final/KifuwarabeRenjuSilicone-v0.1.0-win-x64
 ```
 
 準備画面で対局モードと黒番・白番の対局者を選び、［対局をはじめる］を押します。初期値は「あなたが黒、Silicone が白」です。［あなたの黒白を交換］で色を変更できます。黒の初手は中央 H8。以後は交点をクリックして着手します。
@@ -74,7 +77,7 @@ dotnet run -- --self-play --headless --games 10 --output artifacts/selfplay
 
 これらを将来の定期自己対局・分析記事の入力に使えます。ワラベンチャーへの記事投稿は、この版ではまだ接続していません。
 
-### 切替ラッパーと30分毎の連続対局（v0.4.0 ローカル版）
+### 切替ラッパーと30分毎の連続対局（v0.4.0）
 
 準備画面の対局モードを［連続対局（30分毎・±2分）］にし、対象系統を選んで開始します。最初の1局はすぐ開始し、その後の開始予定に±2分の一様ジッターを付けます。対局の重複起動はせず、長引いた局・スリープ復帰による期限超過では過去の予定をまとめて実行しません。終了局面と次局予定時刻を表示し、［連続対局を停止］やウィンドウを閉じる操作で停止します。アプリ起動中に動く機能で、Windows の常駐サービスや Codex の定期タスクを登録するものではありません。
 
