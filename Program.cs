@@ -11,7 +11,7 @@ internal static class Program
         {
             AppLog.Error("app.fatal", error);
             var errorPath = AppLog.SaveLastError(error);
-            if (args.Any(a => a.Contains("register") || a.Contains("capture") || a.Contains("smoke") || a == "--checks")) Console.Error.WriteLine(error);
+            if (args.Any(a => a.Contains("register") || a.Contains("capture") || a.Contains("smoke") || a is "--checks" or "--headless")) Console.Error.WriteLine(error);
             else System.Windows.Forms.MessageBox.Show($"{error.GetBaseException().Message}\n\n詳細ログ：\n{errorPath ?? AppLog.CurrentPath ?? "保存できませんでした"}", "OasisRenju", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
             Environment.ExitCode = 1;
         }
@@ -20,6 +20,7 @@ internal static class Program
     private static void Run(string[] args)
     {
         if (args is ["--checks"]) { BoardRecord.Check(); return; }
+        if (args.Length >= 2 && args[0] == "--self-play" && args[1] == "--headless") { Environment.ExitCode = HeadlessSelfPlay.Command(args); return; }
         if (args.Length > 0 && args[0] == "--register-package")
         {
             string root = args is [_, "--data-directory", var directory] ? Path.GetFullPath(directory) : args.Length == 1 ? GameOasisRegistration.DefaultRoot : throw new ArgumentException("Expected --register-package [--data-directory <path>]");
@@ -36,7 +37,8 @@ internal static class Program
         }
         if (args is ["--register-engine", var executable, "--data-directory", var rootPath])
         { GameOasisRegistration.RegisterEngine(rootPath, executable); return; }
-        bool room = args.Length == 0 || args is ["--local-match"];
+        bool selfPlay = args is ["--self-play"];
+        bool room = args.Length == 0 || args is ["--local-match"] || selfPlay;
         IReadOnlyList<EngineSpec>? engines = null;
         if (args.Length is 2 or 4 && args[0] == "--game-oasis-launch")
         {
@@ -51,14 +53,16 @@ internal static class Program
         if (args is ["--capture", var path]) capture = Path.GetFullPath(path);
         else if (args is ["--capture-room", var setupPath]) { capture = Path.GetFullPath(setupPath); room = true; }
         else if (args is ["--play-smoke", var smokePath]) { capture = Path.GetFullPath(smokePath); room = true; playSmoke = true; }
+        else if (args is ["--self-play-smoke", var selfPath]) { capture = Path.GetFullPath(selfPath); room = true; playSmoke = true; selfPlay = true; }
+        else if (args is ["--capture-self-play-room", var selfSetup]) { capture = Path.GetFullPath(selfSetup); room = true; selfPlay = true; }
         else if (!room && engines is null && args is not ["--demo"] && args is not ["--board"])
-            throw new ArgumentException("Usage: OasisRenju [--local-match | --board | --demo | --capture <png> | --capture-room <png> | --play-smoke <png> | --checks]");
+            throw new ArgumentException("Usage: OasisRenju [--local-match | --self-play [--headless --games N --output folder] | --board | --demo | --capture <png> | --capture-room <png> | --play-smoke <png> | --checks]");
         WaterBoardGame? game = null;
         bool failed = false;
         try
         {
             AppLog.Write("graphics.construct.begin");
-            game = new(args.Contains("--demo") || (capture is not null && !room), capture, room, engines, playSmoke);
+            game = new(args.Contains("--demo") || (capture is not null && !room), capture, room, engines, playSmoke, selfPlay);
             AppLog.Write("graphics.run.begin");
             game.Run();
             AppLog.Write("graphics.run.end");

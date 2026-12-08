@@ -2,7 +2,7 @@
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0-windows</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../OasisRenju.Rules/OasisRenju.Rules.csproj" />
-    <Compile Include="../BoardRecord.cs;../LocalMatch.cs;../GameOasisRegistration.cs;../DiagnosticLog.cs" />
+    <Compile Include="../BoardRecord.cs;../LocalMatch.cs;../LocalMatchSession.cs;../GameOasisRegistration.cs;../DiagnosticLog.cs;../HeadlessSelfPlay.cs" />
     <Compile Include="../../KifuwarabeGo2026/GameOasis.Shared/LocalApplications/LocalApplication.cs" />
   </ItemGroup>
 </Project>

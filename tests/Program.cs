@@ -19,7 +19,7 @@ if (args.Length > 1 && args[0] == "--records")
 }
 
 if (args is ["--fake-stall"]) { await Task.Delay(TimeSpan.FromMinutes(5)); return; }
-if (args is ["--fake-illegal"] or ["--fake-exit"] or ["--fake-bad-protocol"])
+if (args is ["--fake-illegal"] or ["--fake-exit"] or ["--fake-bad-protocol"] or ["--fake-occupied"])
 {
     while (Console.ReadLine() is { } line)
     {
@@ -27,7 +27,7 @@ if (args is ["--fake-illegal"] or ["--fake-exit"] or ["--fake-bad-protocol"])
         else if (line.Contains("go"))
         {
             if (args[0] == "--fake-exit") return;
-            Console.WriteLine("{\"type\":\"bestmove\",\"move\":{\"x\":0,\"y\":0}}");
+            Console.WriteLine(args[0] == "--fake-occupied" ? "{\"type\":\"bestmove\",\"move\":{\"x\":7,\"y\":7}}" : "{\"type\":\"bestmove\",\"move\":{\"x\":0,\"y\":0}}");
         }
         else return;
         Console.Out.Flush();
@@ -142,7 +142,78 @@ using (var match = new LocalMatch(engine, 2, Path.Combine(root, "human-white")))
 var aborted = JsonNode.Parse(File.ReadAllText(Path.Combine(root,"human-white","record.json")))!;
 Require(aborted["result"]!.GetValue<string>() == "aborted", "close saves aborted match");
 
+bool IsRunning(int? pid)
+{
+    if (pid is null) return false;
+    try { using var process = System.Diagnostics.Process.GetProcessById(pid.Value); return !process.HasExited; }
+    catch (ArgumentException) { return false; }
+}
+using (var match = new LocalMatch(engine, engine, Path.Combine(root, "selfplay")))
+{
+    await WaitReady(match, () => match.Record.Moves.Count >= 4);
+    Require(match.ProcessId(1) is not null && match.ProcessId(2) is not null && match.ProcessId(1) != match.ProcessId(2), "same executable runs in two distinct processes");
+    Require(IsRunning(match.ProcessId(1)) && IsRunning(match.ProcessId(2)), "both engine instances are alive concurrently");
+    Require(!match.HumanMove(new(1,1)), "spectator cannot place stones");
+    match.TogglePause(); int count = match.Record.Moves.Count;
+    for (int i = 0; i < 15; i++) { match.Tick(); await Task.Delay(2); }
+    Require(match.Record.Moves.Count == count, "pause holds even a pending engine response");
+    match.Record.Seek(1); match.TogglePause();
+    await WaitReady(match, () => match.Result is not null);
+    Require(match.Result is "black-win" or "white-win" or "draw", "two real processes reach a legal terminal result");
+    Require(match.Record.Cursor == 1, "self-play preserves spectator review position");
+    var replay = Position.FromMoves(match.Position.Moves);
+    Require(replay.Result == match.Result, "self-play record replays to the same result");
+    var deadline = DateTime.UtcNow.AddSeconds(5);
+    while (!match.EnginesStopped && DateTime.UtcNow < deadline) await Task.Delay(10);
+    Require(!IsRunning(match.ProcessId(1)) && !IsRunning(match.ProcessId(2)), "both engines stop automatically after terminal result");
+    foreach (string colour in new[] { "black", "white" })
+        Require(File.ReadAllText(Path.Combine(match.RecordDirectory, colour + "-engine.log")).Contains("bestmove"), colour + " communication is stored separately");
+    var stored = JsonNode.Parse(File.ReadAllText(Path.Combine(match.RecordDirectory, "record.json")))!;
+    Require(stored["players"]!["black"]!["processId"]!.GetValue<int>() != stored["players"]!["white"]!["processId"]!.GetValue<int>(), "record stores both engine identities and process IDs");
+    string binaryHash = stored["players"]!["black"]!["binarySha256"]!.GetValue<string>();
+    Require(binaryHash.Length == 64 && binaryHash == stored["players"]!["white"]!["binarySha256"]!.GetValue<string>(), "record identifies the same engine binary with SHA-256");
+}
+int? stoppedBlack, stoppedWhite;
+using (var match = new LocalMatch(engine, engine, Path.Combine(root, "selfplay-abort")))
+{
+    await WaitReady(match, () => match.Record.Moves.Count >= 2);
+    stoppedBlack = match.ProcessId(1); stoppedWhite = match.ProcessId(2);
+}
+Require(!IsRunning(stoppedBlack) && !IsRunning(stoppedWhite), "closing a live self-play stops both children");
+var batch = await HeadlessSelfPlay.Run(engine, engine, 2, Path.Combine(root, "batch"));
+Require(!batch.HasErrors && batch.Games.Count == 2 && batch.Games.All(g => g.BlackProcessId != g.WhiteProcessId), "headless batch completes two independent-process games");
+var batchSummary = JsonNode.Parse(File.ReadAllText(batch.SummaryPath))!;
+Require(batchSummary["status"]!.GetValue<string>() == "completed" && batchSummary["completedGames"]!.GetValue<int>() == 2, "headless summary is complete and machine readable");
+
 var fakePath = Path.GetFullPath(typeof(EngineSpec).Assembly.Location);
+int? partialPid;
+using (var partial = new LocalMatch(engine, new EngineSpec("Missing", Path.Combine(root, "missing.exe")), Path.Combine(root, "partial-start")))
+{
+    var deadline = DateTime.UtcNow.AddSeconds(10);
+    while (partial.Result is null && DateTime.UtcNow < deadline) { partial.Tick(); await Task.Delay(10); }
+    Require(partial.Result == "error", "second engine startup failure ends match");
+    partialPid = partial.ProcessId(1);
+}
+Require(!IsRunning(partialPid), "partial startup cannot leak the first process");
+int? stalledBlack, stalledWhite;
+using (var stalledPair = new LocalMatch(new EngineSpec("Stall", fakePath, "--fake-stall"), new EngineSpec("Stall", fakePath, "--fake-stall"), Path.Combine(root, "stalled-pair")))
+{
+    var deadline = DateTime.UtcNow.AddSeconds(10);
+    while ((stalledPair.ProcessId(1) is null || stalledPair.ProcessId(2) is null) && DateTime.UtcNow < deadline) await Task.Delay(10);
+    stalledBlack = stalledPair.ProcessId(1); stalledWhite = stalledPair.ProcessId(2);
+    Require(stalledBlack is not null && stalledWhite is not null, "both stalled engines were started");
+}
+Require(!IsRunning(stalledBlack) && !IsRunning(stalledWhite), "closing during two-engine initialization cleans up both");
+using (var badWhite = new LocalMatch(engine, new EngineSpec("Occupied", fakePath, "--fake-occupied"), Path.Combine(root, "bad-white")))
+{
+    await WaitReady(badWhite, () => badWhite.Result is not null);
+    Require(badWhite.Result == "black-win (engine-illegal)" && badWhite.Position.Moves.Count == 1, "white illegal response is white's loss");
+}
+using (var badBlack = new LocalMatch(new EngineSpec("Illegal", fakePath, "--fake-illegal"), engine, Path.Combine(root, "bad-black")))
+{
+    await WaitReady(badBlack, () => badBlack.Result is not null);
+    Require(badBlack.Result == "white-win (engine-illegal)" && badBlack.Position.Moves.Count == 0, "black illegal response is black's loss");
+}
 foreach (string mode in new[] { "--fake-illegal", "--fake-exit", "--fake-bad-protocol" })
 {
     using var m = new LocalMatch(new("Fake", fakePath, mode), 2, Path.Combine(root, mode));

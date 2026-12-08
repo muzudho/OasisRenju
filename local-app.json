@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "version": "0.2.1",
+  "version": "0.3.0",
   "minimumGameOasisVersion": "4.6.0",
   "id": "io.github.muzudho.oasisrenju.local-match",
   "title": "連珠ローカルマッチ",
-  "caption": "夜の水盤で、人間と連珠エンジンが対局",
+  "caption": "夜の水盤で、人間対エンジン・エンジン同士の連珠対局",
   "executable": "OasisRenju.exe"
 }

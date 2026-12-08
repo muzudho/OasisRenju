@@ -25,7 +25,7 @@ Windows と .NET 8 Desktop Runtime が必要です（開発には .NET SDK 8 以
 ./scripts/Publish-LocalMatch.ps1 -Destination artifacts/releases/OasisRenju-v0.2.0-win-x64 -SelfContained -Package
 ```
 
-準備画面であなたの黒白を選び、［対局をはじめる］を押します。初期値は「あなたが黒、Silicone が白」です。黒の初手は中央 H8。以後は交点をクリックして着手します。
+準備画面で対局モードと黒番・白番の対局者を選び、［対局をはじめる］を押します。初期値は「あなたが黒、Silicone が白」です。［あなたの黒白を交換］で色を変更できます。黒の初手は中央 H8。以後は交点をクリックして着手します。
 初版の Silicone は近くの合法手をランダムに選び、先読みや勝ちを狙う探索はまだ行いません。
 
 ゲームオアシス 4.6.0 以降では、登録後のロビーに［連珠ローカルマッチ］が現れます。起動中のロビーに反映されない場合は開き直してください。既存のエンジン一覧のバックアップは `GtpEngines/gtp-engine-list.json.before-renju.bak` に作ります。他の登録や囲碁用設定は保持します。
@@ -52,6 +52,27 @@ Windows と .NET 8 Desktop Runtime が必要です（開発には .NET SDK 8 以
 起動エラーでは `last-error.log` に詳細を保存し、ダイアログに実際の保存先を表示します。ログはローカル保存で、自動送信しません。起動引数の値やロビーの起動要求全文は記録しません。
 
 このログ強化は既存の v0.2.0 配布版には含まれません。ソースまたは v0.2.1 のローカルビルドを使ってください。
+
+### エンジン同士の対局（v0.3.0 ローカル版）
+
+準備画面の［対局モード］を「エンジン vs エンジン」に切り替えます。黒番・白番の欄をクリックして、それぞれのエンジンを選べます。同じ Silicone を両方に指定できます。黒白は必ず別プロセスで、通信ストリームと状態も別々です。観戦時は一手ごとに約350msの間隔を設け、［一時停止］［再開］［対局を中断］を操作できます。棋譜を戻している間は表示局面を維持します。
+
+```powershell
+# 自己対局の準備画面を開く
+dotnet run -- --self-play
+# 描画を初期化せず、Silicone 同士で10局。局ごとに新しい2プロセスを起動
+dotnet run -- --self-play --headless --games 10 --output artifacts/selfplay
+# 配置済み exe を待機・終了コードの検査付きで実行
+./scripts/Run-SelfPlay.ps1 -Games 10 -Output artifacts/selfplay
+# 別の配置場所の exe を指定
+./scripts/Run-SelfPlay.ps1 -Executable artifacts/OasisRenju-v0.3.0-selfplay/OasisRenju.exe -Games 2 -Output artifacts/selfplay
+```
+
+`--headless` では `--engine <exe/dll>` で両者に同じエンジン、`--black-engine` と `--white-engine` で別々のエンジンを指定できます。画面からの起動と同じ対局進行・合法手判定を使います。終了コードは正常0、対局エラー/エンジン反則1、中止130です。バッチ中のエラーでは後続局を開始しません。
+
+指定した出力フォルダー（未指定なら `%LOCALAPPDATA%/OasisRenju/LocalMatch/SelfPlay`）の下に毎回別の `selfplay-日時-ID/` を作成し、各局の `game-0001/record.json`、黒白別の `black-engine.log` / `white-engine.log`、両者を区別した `engine.log`、全局の `summary.json` を保存します。棋譜の schemaVersion 2 は、黒白それぞれの種別・エンジン名・版・登録名・プロセスID・実行本体の SHA-256 と開始・終了時刻を持ちます。終局・中断・エラー時に両方の子プロセスを終了します。
+
+これらを将来の定期自己対局・分析記事の入力に使えます。定期実行のスケジュール設定とワラベンチャーへの記事投稿は、この版ではまだ接続していません。
 
 ## GUI プレビュー「夜の水盤」
 
