@@ -24,15 +24,18 @@ internal sealed partial class WaterBoardGame
             if (index < 0) roomEngines.Insert(0, fallback);
             else selectedEngine = index;
         }
+        AppLog.Write("ui.setup.open", new { candidates = roomEngines.Count, selectedEngine, humanColour });
     }
     private void StartMatch()
     {
         if (roomEngines.Count == 0) { setupNotice = "エンジンを追加してください。"; return; }
+        AppLog.Write("ui.match.start", new { humanColour, engine = roomEngines[selectedEngine].Name });
         match = new(roomEngines[selectedEngine], humanColour);
         record = match.Record; roomSetup = false; rippleStart = -10;
     }
     private void ReturnToSetup()
     {
+        AppLog.Write("ui.setup.return");
         match?.Dispose(); match = null;
         record = new(); roomSetup = true; dragging = false;
         setupNotice = "対局は記録しました。設定を選んでもう一局どうぞ。";
@@ -52,8 +55,8 @@ internal sealed partial class WaterBoardGame
     private void UpdateSetup(bool pressed)
     {
         if (!pressed) return;
-        if (colourButton.Contains(mouse)) humanColour = humanColour == 1 ? 2 : 1;
-        if (selectEngineButton.Contains(mouse) && roomEngines.Count > 0) selectedEngine = (selectedEngine + 1) % roomEngines.Count;
+        if (colourButton.Contains(mouse)) { humanColour = humanColour == 1 ? 2 : 1; AppLog.Write("ui.colour", new { humanColour }); }
+        if (selectEngineButton.Contains(mouse) && roomEngines.Count > 0) { selectedEngine = (selectedEngine + 1) % roomEngines.Count; AppLog.Write("ui.engine.select", new { selectedEngine, name = roomEngines[selectedEngine].Name }); }
         if (browseButton.Contains(mouse))
         {
             using var dialog = new System.Windows.Forms.OpenFileDialog
@@ -64,6 +67,7 @@ internal sealed partial class WaterBoardGame
             {
                 roomEngines.Add(new(System.IO.Path.GetFileNameWithoutExtension(dialog.FileName), dialog.FileName));
                 selectedEngine = roomEngines.Count - 1;
+                AppLog.Write("ui.engine.add", new { executable = dialog.FileName });
             }
         }
         if (startButton.Contains(mouse)) StartMatch();

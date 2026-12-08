@@ -5,15 +5,17 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        AppLog.Start(args);
         try { Run(args); }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OasisRenju");
-            Directory.CreateDirectory(directory); File.WriteAllText(Path.Combine(directory, "last-error.log"), error.ToString());
+            AppLog.Error("app.fatal", error);
+            var errorPath = AppLog.SaveLastError(error);
             if (args.Any(a => a.Contains("register") || a.Contains("capture") || a.Contains("smoke") || a == "--checks")) Console.Error.WriteLine(error);
-            else System.Windows.Forms.MessageBox.Show(error.Message, "OasisRenju", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
+            else System.Windows.Forms.MessageBox.Show($"{error.GetBaseException().Message}\n\n詳細ログ：\n{errorPath ?? AppLog.CurrentPath ?? "保存できませんでした"}", "OasisRenju", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
             Environment.ExitCode = 1;
         }
+        finally { AppLog.Stop(Environment.ExitCode); }
     }
     private static void Run(string[] args)
     {
@@ -41,6 +43,7 @@ internal static class Program
             if (args.Length == 4 && args[2] != "--capture") throw new ArgumentException("Expected --game-oasis-launch <request> [--capture <png>]");
             var requestPath = args[1];
             engines = EngineSpec.FromRequest(LocalApplicationRequest.Read(requestPath));
+            AppLog.Write("lobby.request", new { candidates = engines.Count });
             File.Delete(requestPath); room = true;
             args = args.Length == 4 ? ["--capture-room", args[3]] : ["--local-match"];
         }
@@ -50,7 +53,21 @@ internal static class Program
         else if (args is ["--play-smoke", var smokePath]) { capture = Path.GetFullPath(smokePath); room = true; playSmoke = true; }
         else if (!room && engines is null && args is not ["--demo"] && args is not ["--board"])
             throw new ArgumentException("Usage: OasisRenju [--local-match | --board | --demo | --capture <png> | --capture-room <png> | --play-smoke <png> | --checks]");
-        using var game = new WaterBoardGame(args.Contains("--demo") || (capture is not null && !room), capture, room, engines, playSmoke);
-        game.Run();
+        WaterBoardGame? game = null;
+        bool failed = false;
+        try
+        {
+            AppLog.Write("graphics.construct.begin");
+            game = new(args.Contains("--demo") || (capture is not null && !room), capture, room, engines, playSmoke);
+            AppLog.Write("graphics.run.begin");
+            game.Run();
+            AppLog.Write("graphics.run.end");
+        }
+        catch (Exception e) { failed = true; AppLog.Error("graphics.run.failed", e); throw; }
+        finally
+        {
+            try { game?.Dispose(); }
+            catch (Exception e) when (failed) { AppLog.Error("graphics.cleanup.failed", e); }
+        }
     }
 }

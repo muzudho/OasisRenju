@@ -2,6 +2,7 @@ param([string]$Destination = 'artifacts/OasisRenju-LocalMatch', [switch]$Registe
 $ErrorActionPreference = 'Stop'
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $repo = Split-Path $PSScriptRoot -Parent
+$version = [string]([xml](Get-Content -Raw -LiteralPath (Join-Path $repo 'OasisRenju.csproj'))).Project.PropertyGroup.Version
 $output = [IO.Path]::GetFullPath((Join-Path $repo $Destination))
 if (-not $output.StartsWith($repo + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'Output must stay inside OasisRenju' }
 $engineRepo = Join-Path (Split-Path $repo -Parent) 'KifuwarabeRenjuSilicone'
@@ -15,7 +16,7 @@ New-Item -ItemType Directory -Path $engineOutput -Force | Out-Null
 Copy-Item -Path (Join-Path $engineRepo "$engineBuild/*") -Destination $engineOutput -Recurse -Force
 if ($Package) {
     $readme = @'
-OasisRenju v0.2.0 / Windows x64 / Silicone v0.1.0 同梱
+OasisRenju __VERSION__ / Windows x64 / Silicone v0.1.0 同梱
 
 1. ZIP 内のすべてのファイルを、固定のフォルダーへ展開します。
 2. Register-GameOasis.cmd を実行すると、エンジンと連珠ローカルマッチを登録します。
@@ -37,7 +38,7 @@ OasisRenju v0.2.0 / Windows x64 / Silicone v0.1.0 同梱
 終局・中断時の棋譜は %LOCALAPPDATA%/OasisRenju/LocalMatch/Records に保存します。
 SelfContained で作成した配布版は .NET ランタイムを同梱します。
 '@
-    [IO.File]::WriteAllText((Join-Path $output 'START-HERE.txt'), $readme)
+    [IO.File]::WriteAllText((Join-Path $output 'START-HERE.txt'), $readme.Replace('__VERSION__', "v$version"))
     [IO.File]::WriteAllText((Join-Path $output 'Start-LocalMatch.cmd'), "@echo off`r`n`"%~dp0OasisRenju.exe`" --local-match`r`n")
     [IO.File]::WriteAllText((Join-Path $output 'Register-GameOasis.cmd'), "@echo off`r`nstart `"`" /wait `"%~dp0OasisRenju.exe`" --register-package`r`nif errorlevel 1 (echo Registration failed. See %LOCALAPPDATA%\OasisRenju\last-error.log) else (echo Registered. Open Game Oasis lobby.)`r`npause`r`n")
     if (Get-ChildItem -LiteralPath $output -Recurse -File | Where-Object { $_.Name -like '*.local.json' -or $_.Extension -in @('.log','.bak') }) { throw 'Private files must not be packaged' }

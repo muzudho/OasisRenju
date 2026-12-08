@@ -26,6 +26,7 @@ internal sealed partial class WaterBoardGame : Game
     private Vector2 ripple;
     private bool dragging;
     private int frames;
+    private bool firstFrameLogged;
     private Rectangle viewport;
     private readonly Rectangle timeline = new(92, 749, 560, 24);
     private readonly Rectangle[] buttons = [new(92, 790, 116, 36), new(218, 790, 116, 36), new(344, 790, 116, 36), new(470, 790, 182, 36)];
@@ -36,7 +37,15 @@ internal sealed partial class WaterBoardGame : Game
         this.capture = capture;
         this.playSmoke = playSmoke;
         if (localMatch) InitializeRoom(engines);
-        _ = new GraphicsDeviceManager(this) { PreferredBackBufferWidth = Width, PreferredBackBufferHeight = Height };
+        var graphics = new GraphicsDeviceManager(this) { PreferredBackBufferWidth = Width, PreferredBackBufferHeight = Height };
+        graphics.DeviceCreated += (_, _) => AppLog.Write("graphics.device.created", new { adapter = GraphicsDevice.Adapter.Description, profile = GraphicsDevice.GraphicsProfile.ToString() });
+        graphics.DeviceResetting += (_, _) => AppLog.Write("graphics.device.resetting");
+        graphics.DeviceReset += (_, _) => AppLog.Write("graphics.device.reset");
+        Window.ClientSizeChanged += (_, _) => AppLog.Write("window.resize", new { width = Window.ClientBounds.Width, height = Window.ClientBounds.Height });
+        Activated += (_, _) => AppLog.Write("window.activated");
+        Deactivated += (_, _) => AppLog.Write("window.deactivated");
+        Exiting += (_, _) => AppLog.Write("window.exiting");
+        AppLog.Write("graphics.configured", new { Width, Height, backend = "DesktopGL", profile = graphics.GraphicsProfile.ToString() });
         Window.Title = "OasisRenju · 夜の水盤";
         Window.AllowUserResizing = true;
         IsMouseVisible = true;
@@ -45,10 +54,12 @@ internal sealed partial class WaterBoardGame : Game
 
     protected override void LoadContent()
     {
+        AppLog.Write("graphics.content.begin");
         batch = new(GraphicsDevice);
         pixel = new(GraphicsDevice, 1, 1); pixel.SetData([Color.White]);
         canvas = new(GraphicsDevice, Width, Height);
         disc = MakeDisc(null); blackStone = MakeDisc(false); whiteStone = MakeDisc(true);
+        AppLog.Write("graphics.content.ready", new { width = GraphicsDevice.Viewport.Width, height = GraphicsDevice.Viewport.Height });
     }
 
     private Texture2D MakeDisc(bool? white)
@@ -93,24 +104,24 @@ internal sealed partial class WaterBoardGame : Game
         }
         if (IsActive)
         {
-            if (Key(Keys.Left)) record.Seek(record.Cursor - 1);
-            if (Key(Keys.Right)) record.Seek(record.Cursor + 1);
-            if (Key(Keys.Home)) record.Seek(0);
-            if (Key(Keys.End)) record.Seek(record.Moves.Count);
+            if (Key(Keys.Left)) SeekRecord(record.Cursor - 1, "key.left");
+            if (Key(Keys.Right)) SeekRecord(record.Cursor + 1, "key.right");
+            if (Key(Keys.Home)) SeekRecord(0, "key.home");
+            if (Key(Keys.End)) SeekRecord(record.Moves.Count, "key.end");
             if (pressed)
             {
                 if (timeline.Contains(mouse)) dragging = true;
                 for (int i = 0; i < buttons.Length; i++) if (buttons[i].Contains(mouse))
-                    record.Seek(i switch { 0 => 0, 1 => record.Cursor - 1, 2 => record.Cursor + 1, _ => record.Moves.Count });
-                if (demoButton.Contains(mouse)) { if (match is null) record.Demo(); else match.HumanMove(OasisRenju.Rules.Move.Pass); rippleStart = -10; }
-                if (clearButton.Contains(mouse)) { if (match is null) record.Clear(); else match.Resign(); rippleStart = -10; }
+                    SeekRecord(i switch { 0 => 0, 1 => record.Cursor - 1, 2 => record.Cursor + 1, _ => record.Moves.Count }, "button.navigation");
+                if (demoButton.Contains(mouse)) { AppLog.Write("ui.action", new { action = match is null ? "demo" : "pass" }); if (match is null) record.Demo(); else match.HumanMove(OasisRenju.Rules.Move.Pass); rippleStart = -10; }
+                if (clearButton.Contains(mouse)) { AppLog.Write("ui.action", new { action = match is null ? "clear" : "resign" }); if (match is null) record.Clear(); else match.Resign(); rippleStart = -10; }
                 if (match is not null && backToSetup.Contains(mouse)) ReturnToSetup();
                 int x = (int)MathF.Round((mouse.X - Left) / Step), y = (int)MathF.Round((mouse.Y - Top) / Step);
                 if (x >= 0 && x < 15 && y >= 0 && y < 15 && Vector2.Distance(mouse, Position(x, y)) < Step * .46f && (match is null ? !roomSetup && record.Place(x, y) : match.HumanMove(new(x, y))))
                 { ripple = Position(x, y); rippleStart = seconds; }
             }
             if (dragging && m.LeftButton == ButtonState.Pressed)
-                record.Seek((int)MathF.Round(Math.Clamp((mouse.X - timeline.X) / timeline.Width, 0, 1) * record.Moves.Count));
+                SeekRecord((int)MathF.Round(Math.Clamp((mouse.X - timeline.X) / timeline.Width, 0, 1) * record.Moves.Count), "timeline");
         }
         if (!IsActive || m.LeftButton == ButtonState.Released) dragging = false;
         lastMouse = m; lastKeys = k;
@@ -118,6 +129,11 @@ internal sealed partial class WaterBoardGame : Game
     }
 
     private static Vector2 Position(int x, int y) => new(Left + x * Step, Top + y * Step);
+    private void SeekRecord(int cursor, string source)
+    {
+        int previous = record.Cursor; record.Seek(cursor);
+        if (previous != record.Cursor) AppLog.Write("ui.review", new { source, previous, cursor = record.Cursor, total = record.Moves.Count });
+    }
     private void Fill(Rectangle r, Color c) => batch.Draw(pixel, r, c);
     private void Line(Vector2 a, Vector2 b, Color c, float thickness = 1)
     {
@@ -251,6 +267,7 @@ internal sealed partial class WaterBoardGame : Game
 
     private void FinishDraw()
     {
+        if (!firstFrameLogged) { firstFrameLogged = true; AppLog.Write("graphics.first.frame", new { roomSetup }); }
         batch.End();
         if (capture is not null && ++frames >= 3 && (!playSmoke || (match?.Record.Moves.Count >= 2)))
         {
@@ -264,9 +281,10 @@ internal sealed partial class WaterBoardGame : Game
 
     protected override void UnloadContent()
     {
+        AppLog.Write("graphics.content.unload");
         match?.Dispose();
         foreach (var texture in text.Values) texture.Dispose();
-        canvas.Dispose(); pixel.Dispose(); disc.Dispose(); blackStone.Dispose(); whiteStone.Dispose(); batch.Dispose();
+        canvas?.Dispose(); pixel?.Dispose(); disc?.Dispose(); blackStone?.Dispose(); whiteStone?.Dispose(); batch?.Dispose();
         base.UnloadContent();
     }
 }

@@ -5,6 +5,19 @@ using GameOasis.Shared.LocalApplications;
 using OasisRenju.Rules;
 using RMove = OasisRenju.Rules.Move;
 
+if (args.Length > 1 && args[0] == "--records")
+{
+    foreach (string path in args.Skip(1))
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(path, "record.json")));
+        var moves = document.RootElement.GetProperty("moves").Deserialize<RMove[]>(LocalApplicationRequest.Json)!;
+        var position = Position.FromMoves(moves);
+        if (position.Result != document.RootElement.GetProperty("result").GetString()) throw new Exception("Stored result differs from replay");
+        Console.WriteLine($"RECORD OK {Path.GetFileName(path)}: {moves.Length} moves, {position.Result}");
+    }
+    return;
+}
+
 if (args is ["--fake-stall"]) { await Task.Delay(TimeSpan.FromMinutes(5)); return; }
 if (args is ["--fake-illegal"] or ["--fake-exit"] or ["--fake-bad-protocol"])
 {
@@ -59,6 +72,26 @@ BoardRecord.Check();
 
 var root = Path.GetFullPath(Path.Combine("artifacts", "checks-" + Guid.NewGuid().ToString("N")));
 Directory.CreateDirectory(root);
+var logDirectory = Path.Combine(root, "rotation");
+using (var diagnostic = new DiagnosticLog(logDirectory, segmentBytes: 256, retainedFiles: 4))
+{
+    diagnostic.Write("test.live", new { value = "日本語の操作" });
+    using (var live = new StreamReader(new FileStream(diagnostic.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)))
+        Require(live.ReadLine()!.Contains("test.live"), "diagnostic flushed before close");
+    for (int i = 0; i < 30; i++) diagnostic.Write("test.rotate", new { i, detail = new string('x', 200) });
+}
+var segments = Directory.GetFiles(logDirectory, "session-*.jsonl");
+Require(segments.Length <= 4, "diagnostic rotation limits retention");
+foreach (string segment in segments)
+    foreach (string line in File.ReadLines(segment)) using (JsonDocument.Parse(line)) { }
+Require(true, "rotated logs remain valid JSON lines");
+AppLog.Start(["--local-match", "PRIVATE_ARGUMENT_NOT_TO_LOG", "--example=PRIVATE_INLINE_ARGUMENT"], Path.Combine(root, "app"));
+AppLog.Error("test.nested.error", new InvalidOperationException("outer", new IOException("inner")));
+var appPath = AppLog.CurrentPath!;
+AppLog.Stop(0);
+string appContents = File.ReadAllText(appPath);
+Require(appContents.Contains("inner") && appContents.Contains("app.exit") && !appContents.Contains("PRIVATE_ARGUMENT_NOT_TO_LOG") && !appContents.Contains("PRIVATE_INLINE_ARGUMENT"), "exception details, clean exit and argument filtering");
+AppLog.Start([], Path.Combine(root, "match-app"));
 var enginePath = Path.GetFullPath(args.Length > 0 ? args[0] : "../KifuwarabeRenjuSilicone/bin/Release/net8.0/KifuwarabeRenjuSilicone.dll");
 var engine = new EngineSpec("Silicone test", enginePath);
 var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -92,9 +125,12 @@ using (var match = new LocalMatch(engine, 1, Path.Combine(root, "human-black")))
 {
     await WaitReady(match, () => match.HumanTurn);
     Require(!match.HumanMove(new(0,0)) && match.HumanMove(centre), "human black validates centre");
+    var liveRecord = JsonNode.Parse(File.ReadAllText(Path.Combine(match.RecordDirectory, "record.json")))!;
+    Require(liveRecord["result"]!.GetValue<string>() == "running" && liveRecord["moves"]!.AsArray().Count == 1, "running game checkpoint saved immediately");
     match.Tick(); match.Record.Seek(0);
     await WaitReady(match, () => match.Record.Moves.Count == 2);
     Require(match.Record.Cursor == 0 && !match.HumanMove(new(1,1)), "engine reply preserves review cursor");
+    Require(File.ReadAllText(Path.Combine(match.RecordDirectory, "engine.log")).Contains("bestmove"), "engine communication persisted before game ends");
     match.Record.Seek(2); match.Resign();
     Require(File.Exists(Path.Combine(match.RecordDirectory, "record.json")), "resignation saves record");
 }
@@ -136,4 +172,8 @@ GameOasisRegistration.RegisterEngine(root, enginePath); GameOasisRegistration.Re
 var catalog = JsonNode.Parse(File.ReadAllText(catalogPath))!;
 Require(catalog["engines"]!.AsArray().Count == 2 && catalog["unknown"]!.GetValue<bool>() && catalog["gtpParticipationDefaults"]!["existing"]!["custom"]!.GetValue<int>() == 42, "registration idempotent and preserves existing settings");
 Require(File.ReadAllText(catalogPath + ".before-renju.bak") == original, "registration backup");
+var sessionPath = AppLog.CurrentPath!;
+AppLog.Stop(0);
+string session = File.ReadAllText(sessionPath);
+Require(session.Contains("match.human.illegal") && session.Contains("match.engine.error") && session.Contains("match.aborted"), "session traces rejected moves, engine errors and close");
 Console.WriteLine("ALL CHECKS PASSED " + root);
