@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="OasisRenju.EngineSwitching/OasisRenju.EngineSwitching.csproj" />
   <Project Path="OasisRenju.csproj" />
   <Project Path="OasisRenju.Rules/OasisRenju.Rules.csproj" />
   <Project Path="OasisRenju.Tools.RenjuEngineSwitch/OasisRenju.Tools.RenjuEngineSwitch.csproj" />

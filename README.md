@@ -4,6 +4,15 @@ Game Oasis 向けの連珠 GUI です。C# と MonoGame で、ローカル PC �
 
 ## 連珠ローカル対局コネクター
 
+0.1.1 では、切替処理と対局用の JSON 補助型を共有ソースからコネクター専用の `OasisRenju.EngineSwitching.dll` へビルドします。ホストが読み込んだ同名型の別 ABI を使わないよう、GUI モジュールはこの私有アセンブリーを別名参照します。これにより、GameOasis 4.6.0 配布版での `EngineLaunch.get_Process()` の MissingMethodException と `LocalApplicationRequest.Json` の MissingFieldException を防ぎます。共有 GUI 契約は引き続きホストのものを利用します。
+
+ホスト互換チェックは、開発中の共有プロジェクトではなく、実際の GameOasis 配布フォルダーの DLL を指定してビルドします。既存の切替要求を適用し、画面なしの2局完了と停止まで確認します。
+
+```powershell
+dotnet build OasisRenju.Connectors.Local.HostCompatibilityChecks -c Release -p:HostDirectory=<GameOasisの配布フォルダー> -o artifacts/host-abi-check-bin
+dotnet artifacts/host-abi-check-bin/OasisRenju.Connectors.Local.HostCompatibilityChecks.dll <コネクターの配布フォルダー>
+```
+
 ゲームオアシスの［接続状況］だけで連続自己対局できます。コネクターの画面や観戦を閉じても進行し、ゲームオアシス本体の終了時に停止します。プレイルーム版の連続対局とは別の起動方法です。
 
 ```powershell

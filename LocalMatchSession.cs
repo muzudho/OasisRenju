@@ -1,5 +1,12 @@
+#if RENJU_CONNECTOR
+extern alias PrivateSwitch;
+#endif
 using System.Text.Json;
+#if RENJU_CONNECTOR
+using PrivateSwitch::GameOasis.Shared.LocalApplications;
+#else
 using GameOasis.Shared.LocalApplications;
+#endif
 using OasisRenju.Rules;
 using RMove = OasisRenju.Rules.Move;
 

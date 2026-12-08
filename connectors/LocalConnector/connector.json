@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.muzudho.oasisrenju.connectors.local",
   "displayName": "連珠ローカル対局コネクター",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "executable": "OasisRenju.Connectors.Local.Host.exe",
   "protocol": "RENJU",
   "transport": "game-oasis.renju-stdio.v1",

@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
+    <GameOasisRoot Condition="'$(GameOasisRoot)' == ''">$(MSBuildThisFileDirectory)../../KifuwarabeGo2026</GameOasisRoot>
+  </PropertyGroup>
+  <!-- A private assembly: host versions of these implementation types are not an ABI contract. -->
+  <ItemGroup><Compile Include="$(GameOasisRoot)/GameOasis.Shared/EngineSwitching/EngineSwitchController.cs;$(GameOasisRoot)/GameOasis.Shared/EngineSwitching/EngineLaunch.cs;$(GameOasisRoot)/GameOasis.Shared/LocalApplications/LocalApplication.cs" LinkBase="Shared" /></ItemGroup>
+</Project>

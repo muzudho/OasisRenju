@@ -1,3 +1,6 @@
+#if RENJU_CONNECTOR
+extern alias PrivateSwitch;
+#endif
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -111,7 +114,11 @@ internal static class SwitchingSlots
     public static void ApplyPending(string instanceRoot)
     {
         if (!File.Exists(Path.Combine(instanceRoot, "request-primary.json"))) return;
+#if RENJU_CONNECTOR
+        var control = new PrivateSwitch::GameOasis.Shared.EngineSwitching.EngineSwitchController(instanceRoot, message => AppLog.Write("switch.control", new { message }));
+#else
         var control = new GameOasis.Shared.EngineSwitching.EngineSwitchController(instanceRoot, message => AppLog.Write("switch.control", new { message }));
+#endif
         var launch = control.Start();
         using var process = launch.Process;
         try
