@@ -4,6 +4,14 @@ Game Oasis 向けの連珠 GUI です。C# と MonoGame で、ローカル PC �
 
 ## 人間対エンジン「連珠ローカルマッチ」
 
+### 配布 ZIP から使う
+
+[GitHub Releases](https://github.com/muzudho/OasisRenju/releases) の `OasisRenju-v0.2.0-win-x64.zip` をすべて固定のフォルダーへ展開してください。Windows x64 用で、.NET ランタイムと Silicone を同梱しています。
+`Register-GameOasis.cmd` を実行すると、ゲームオアシスのエンジン一覧とロビーへ登録します。ゲームオアシス 4.6.0 以降で［連珠ローカルマッチ］を開いてください。
+単独起動は `Start-LocalMatch.cmd` または `OasisRenju.exe`。手動登録の手順は同梱の `START-HERE.txt` にあります。Release の `zip.sha256` ファイルで ZIP の検証ができます。
+
+### ソースから使う
+
 Windows と .NET 8 Desktop Runtime が必要です（開発には .NET SDK 8 以降）。隣に `KifuwarabeRenjuSilicone` と `KifuwarabeGo2026` のチェックアウトを置きます。
 
 ```powershell
@@ -13,6 +21,8 @@ Windows と .NET 8 Desktop Runtime が必要です（開発には .NET SDK 8 以
 ./artifacts/OasisRenju-LocalMatch/OasisRenju.exe
 # ゲームオアシスのエンジン一覧・ロビーの両方へ登録する場合
 ./scripts/Publish-LocalMatch.ps1 -Register
+# ランタイム同梱の配布 ZIP と SHA-256 を新しいフォルダーへ作成
+./scripts/Publish-LocalMatch.ps1 -Destination artifacts/releases/OasisRenju-v0.2.0-win-x64 -SelfContained -Package
 ```
 
 準備画面であなたの黒白を選び、［対局をはじめる］を押します。初期値は「あなたが黒、Silicone が白」です。黒の初手は中央 H8。以後は交点をクリックして着手します。

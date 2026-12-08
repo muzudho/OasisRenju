@@ -18,6 +18,14 @@ internal static class Program
     private static void Run(string[] args)
     {
         if (args is ["--checks"]) { BoardRecord.Check(); return; }
+        if (args.Length > 0 && args[0] == "--register-package")
+        {
+            string root = args is [_, "--data-directory", var directory] ? Path.GetFullPath(directory) : args.Length == 1 ? GameOasisRegistration.DefaultRoot : throw new ArgumentException("Expected --register-package [--data-directory <path>]");
+            var engine = EngineSpec.Default() ?? throw new FileNotFoundException("同梱の Silicone エンジンが見つかりません。");
+            GameOasisRegistration.RegisterEngine(root, engine.Executable);
+            new LocalApplicationCatalog(Path.Combine(root, "local-applications.local.json")).Register(Path.Combine(AppContext.BaseDirectory, "local-app.json"));
+            return;
+        }
         if (args.Length > 0 && args[0] == "--register-with-game-oasis")
         {
             string root = args is [_, "--data-directory", var directory] ? Path.GetFullPath(directory) : args.Length == 1 ? GameOasisRegistration.DefaultRoot : throw new ArgumentException("Expected --register-with-game-oasis [--data-directory <path>]");

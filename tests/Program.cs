@@ -78,7 +78,8 @@ Console.WriteLine($"ENGINE GAME {watch.ElapsedMilliseconds} ms");
 
 async Task WaitReady(LocalMatch m, Func<bool> condition)
 {
-    var deadline = DateTime.UtcNow.AddSeconds(20);
+    // Match the product's 120-second startup allowance (e.g. antivirus scanning a new EXE).
+    var deadline = DateTime.UtcNow.AddSeconds(130);
     while (!condition())
     {
         m.Tick();
