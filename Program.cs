@@ -11,7 +11,7 @@ internal static class Program
         {
             AppLog.Error("app.fatal", error);
             var errorPath = AppLog.SaveLastError(error);
-            if (args.Any(a => a.Contains("register") || a.Contains("capture") || a.Contains("smoke") || a is "--checks" or "--headless")) Console.Error.WriteLine(error);
+            if (args.Any(a => a.Contains("register") || a.Contains("capture") || a.Contains("smoke") || a is "--checks" or "--headless" or "--deploy-slot" or "--request-primary")) Console.Error.WriteLine(error);
             else System.Windows.Forms.MessageBox.Show($"{error.GetBaseException().Message}\n\n詳細ログ：\n{errorPath ?? AppLog.CurrentPath ?? "保存できませんでした"}", "OasisRenju", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
             Environment.ExitCode = 1;
         }
@@ -20,6 +20,13 @@ internal static class Program
     private static void Run(string[] args)
     {
         if (args is ["--checks"]) { BoardRecord.Check(); return; }
+        if (args is ["--deploy-slot", var slot, "--source", var source, "--switch-root", var switchRoot])
+        {
+            SwitchingSlots.Bootstrap(switchRoot, EngineSpec.Default() ?? new("Silicone", Path.Combine(Path.GetFullPath(source), "KifuwarabeRenjuSilicone.exe")));
+            Console.WriteLine(SwitchingSlots.Deploy(Path.GetFullPath(switchRoot), int.Parse(slot), source)); return;
+        }
+        if (args is ["--request-primary", var primary, "--switch-root", var primaryRoot]) { SwitchingSlots.QueuePrimary(Path.GetFullPath(primaryRoot), int.Parse(primary)); return; }
+        if (args.Length >= 2 && args[0] == "--continuous" && args[1] == "--headless") { Environment.ExitCode = ContinuousCommand.Run(args); return; }
         if (args.Length >= 2 && args[0] == "--self-play" && args[1] == "--headless") { Environment.ExitCode = HeadlessSelfPlay.Command(args); return; }
         if (args.Length > 0 && args[0] == "--register-package")
         {
@@ -38,7 +45,8 @@ internal static class Program
         if (args is ["--register-engine", var executable, "--data-directory", var rootPath])
         { GameOasisRegistration.RegisterEngine(rootPath, executable); return; }
         bool selfPlay = args is ["--self-play"];
-        bool room = args.Length == 0 || args is ["--local-match"] || selfPlay;
+        bool continuousMode = args is ["--continuous"];
+        bool room = args.Length == 0 || args is ["--local-match"] || selfPlay || continuousMode;
         IReadOnlyList<EngineSpec>? engines = null;
         if (args.Length is 2 or 4 && args[0] == "--game-oasis-launch")
         {
@@ -55,6 +63,7 @@ internal static class Program
         else if (args is ["--play-smoke", var smokePath]) { capture = Path.GetFullPath(smokePath); room = true; playSmoke = true; }
         else if (args is ["--self-play-smoke", var selfPath]) { capture = Path.GetFullPath(selfPath); room = true; playSmoke = true; selfPlay = true; }
         else if (args is ["--capture-self-play-room", var selfSetup]) { capture = Path.GetFullPath(selfSetup); room = true; selfPlay = true; }
+        else if (args is ["--capture-continuous-room", var continuousSetup]) { capture = Path.GetFullPath(continuousSetup); room = true; selfPlay = true; continuousMode = true; }
         else if (!room && engines is null && args is not ["--demo"] && args is not ["--board"])
             throw new ArgumentException("Usage: OasisRenju [--local-match | --self-play [--headless --games N --output folder] | --board | --demo | --capture <png> | --capture-room <png> | --play-smoke <png> | --checks]");
         WaterBoardGame? game = null;
@@ -62,7 +71,7 @@ internal static class Program
         try
         {
             AppLog.Write("graphics.construct.begin");
-            game = new(args.Contains("--demo") || (capture is not null && !room), capture, room, engines, playSmoke, selfPlay);
+            game = new(args.Contains("--demo") || (capture is not null && !room), capture, room, engines, playSmoke, selfPlay || continuousMode, continuousMode);
             AppLog.Write("graphics.run.begin");
             game.Run();
             AppLog.Write("graphics.run.end");

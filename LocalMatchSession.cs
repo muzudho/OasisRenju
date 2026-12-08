@@ -186,7 +186,7 @@ internal sealed class LocalMatch : IDisposable
         {
             Directory.CreateDirectory(RecordDirectory);
             string path = Path.Combine(RecordDirectory, "record.json"), temporary = path + ".tmp";
-            object Player(Side side) => new { kind = side.Engine is null ? "human" : "engine", name = side.Name, version = side.Version, registrationName = side.Engine?.Name, processId = side.Client?.ProcessId, binary = side.Client?.BinaryPath, binarySha256 = side.Client?.BinarySha256 };
+            object Player(Side side) => new { kind = side.Engine is null ? "human" : "engine", name = side.Name, version = side.Version, registrationName = side.Engine?.Name, processId = side.Client?.ProcessId, binary = side.Client?.BinaryPath, binarySha256 = side.Client?.BinarySha256, engineSwitch = side.Client?.EngineSwitch };
             File.WriteAllText(temporary, JsonSerializer.Serialize(new
             {
                 schemaVersion = 2, rule = "renju-centre-first-v1", mode = IsSelfPlay ? "engine-engine" : "human-engine", humanColour = HumanColour,

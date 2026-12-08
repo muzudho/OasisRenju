@@ -244,6 +244,7 @@ var catalog = JsonNode.Parse(File.ReadAllText(catalogPath))!;
 Require(catalog["engines"]!.AsArray().Count == 2 && catalog["unknown"]!.GetValue<bool>() && catalog["gtpParticipationDefaults"]!["existing"]!["custom"]!.GetValue<int>() == 42, "registration idempotent and preserves existing settings");
 Require(File.ReadAllText(catalogPath + ".before-renju.bak") == original, "registration backup");
 var sessionPath = AppLog.CurrentPath!;
+await SwitchingChecks.Run(Path.Combine(root, "switching"), enginePath);
 AppLog.Stop(0);
 string session = File.ReadAllText(sessionPath);
 Require(session.Contains("match.human.illegal") && session.Contains("match.engine.error") && session.Contains("match.aborted"), "session traces rejected moves, engine errors and close");

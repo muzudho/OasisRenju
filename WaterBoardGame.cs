@@ -32,11 +32,12 @@ internal sealed partial class WaterBoardGame : Game
     private readonly Rectangle[] buttons = [new(92, 790, 116, 36), new(218, 790, 116, 36), new(344, 790, 116, 36), new(470, 790, 182, 36)];
     private readonly Rectangle demoButton = new(760, 686, 160, 40), clearButton = new(934, 686, 160, 40);
 
-    public WaterBoardGame(bool demo, string? capture, bool localMatch = false, IReadOnlyList<EngineSpec>? engines = null, bool playSmoke = false, bool engineSelfPlay = false)
+    public WaterBoardGame(bool demo, string? capture, bool localMatch = false, IReadOnlyList<EngineSpec>? engines = null, bool playSmoke = false, bool engineSelfPlay = false, bool continuousMode = false)
     {
         this.capture = capture;
         this.playSmoke = playSmoke;
         selfPlay = engineSelfPlay;
+        continuous = continuousMode;
         if (localMatch) InitializeRoom(engines);
         var graphics = new GraphicsDeviceManager(this) { PreferredBackBufferWidth = Width, PreferredBackBufferHeight = Height };
         graphics.DeviceCreated += (_, _) => AppLog.Write("graphics.device.created", new { adapter = GraphicsDevice.Adapter.Description, profile = GraphicsDevice.GraphicsProfile.ToString() });
@@ -114,11 +115,11 @@ internal sealed partial class WaterBoardGame : Game
                 if (timeline.Contains(mouse)) dragging = true;
                 for (int i = 0; i < buttons.Length; i++) if (buttons[i].Contains(mouse))
                     SeekRecord(i switch { 0 => 0, 1 => record.Cursor - 1, 2 => record.Cursor + 1, _ => record.Moves.Count }, "button.navigation");
-                if (demoButton.Contains(mouse)) { AppLog.Write("ui.action", new { action = match is null ? "demo" : match.IsSelfPlay ? "pause" : "pass" }); if (match is null) record.Demo(); else if (match.IsSelfPlay) match.TogglePause(); else match.HumanMove(OasisRenju.Rules.Move.Pass); rippleStart = -10; }
-                if (clearButton.Contains(mouse)) { AppLog.Write("ui.action", new { action = match is null ? "clear" : "resign" }); if (match is null) record.Clear(); else match.Resign(); rippleStart = -10; }
+                if (demoButton.Contains(mouse)) { AppLog.Write("ui.action", new { action = match is null ? "demo" : match.IsSelfPlay ? "pause" : "pass" }); if (match is null && series is null) record.Demo(); else if (match is not null) { if (match.IsSelfPlay) match.TogglePause(); else match.HumanMove(OasisRenju.Rules.Move.Pass); } rippleStart = -10; }
+                if (clearButton.Contains(mouse)) { AppLog.Write("ui.action", new { action = series is not null ? "stop-series" : match is null ? "clear" : "resign" }); if (series is not null) StopSeries(); else if (match is null) record.Clear(); else match.Resign(); rippleStart = -10; }
                 if (match is not null && backToSetup.Contains(mouse)) ReturnToSetup();
                 int x = (int)MathF.Round((mouse.X - Left) / Step), y = (int)MathF.Round((mouse.Y - Top) / Step);
-                if (x >= 0 && x < 15 && y >= 0 && y < 15 && Vector2.Distance(mouse, Position(x, y)) < Step * .46f && (match is null ? !roomSetup && record.Place(x, y) : match.HumanMove(new(x, y))))
+                if (x >= 0 && x < 15 && y >= 0 && y < 15 && Vector2.Distance(mouse, Position(x, y)) < Step * .46f && (match is null ? !roomSetup && series is null && record.Place(x, y) : match.HumanMove(new(x, y))))
                 { ripple = Position(x, y); rippleStart = seconds; }
             }
             if (dragging && m.LeftButton == ButtonState.Pressed)
@@ -226,29 +227,29 @@ internal sealed partial class WaterBoardGame : Game
             if (i == record.Cursor - 1) { Circle(p, 19, Gold * .9f, 1.4f); Disc(disc, p, 2.1f, i % 2 == 0 ? Gold : new Color(45, 87, 91)); }
         }
         int hx = (int)MathF.Round((mouse.X - Left) / Step), hy = (int)MathF.Round((mouse.Y - Top) / Step);
-        if (IsActive && hx >= 0 && hx < 15 && hy >= 0 && hy < 15 && record.Cursor == record.Moves.Count && record.StoneAt(hx, hy) == 0 && (match is null || match.HumanTurn))
+        if (IsActive && hx >= 0 && hx < 15 && hy >= 0 && hy < 15 && record.Cursor == record.Moves.Count && record.StoneAt(hx, hy) == 0 && (match is null ? series is null : match.HumanTurn))
         { Disc(record.Cursor % 2 == 0 ? blackStone : whiteStone, Position(hx, hy), 15.7f, Color.White * .4f); Circle(Position(hx, hy), 19, Aqua * .5f); }
 
         Label("T H E   P L A Y E R S", 760, 139, 15, Aqua);
         for (int i = 0; i < 2; i++)
         {
             int y = 180 + i * 126;
-            bool turn = match is null ? record.Cursor % 2 == i : match.Result is null && match.Position.Turn == i + 1;
+            bool turn = match is null ? series is null && record.Cursor % 2 == i : match.Result is null && match.Position.Turn == i + 1;
             Fill(new(748, y, 358, 108), turn ? new(24, 60, 67) : new(14, 35, 46));
             if (turn) Fill(new(748, y, 3, 108), Aqua);
             Disc(i == 0 ? blackStone : whiteStone, new(790, y + 48), 23, Color.White);
             Label(i == 0 ? "黒  /  OBSIDIAN" : "白  /  PEARL", 831, y + 16, 18, Bright);
-            Label(match is null ? "ローカルプレイヤー" : Short(match.PlayerName(i + 1), 24), 831, y + 47, 16, Mist);
+            Label(match is null ? series is null ? "ローカルプレイヤー" : "切替ラッパー（待機中）" : Short(match.PlayerName(i + 1), 24), 831, y + 47, 16, Mist);
             Label(turn ? "● 手番" : "待機", 831, y + 76, 13, turn ? Aqua : Mist * .5f);
         }
         Label($"{record.Cursor:000}", 756, 455, 58, Bright);
         Label($"/ {record.Moves.Count:000} 手", 893, 490, 20, Mist);
-        Label(record.Cursor == record.Moves.Count ? match is null ? "盤の交点をクリックして着手" : Short(match.Notice, 23) : "棋譜を閲覧中 · ［最新へ］で再開", 760, 551, 17, Gold);
-        Label(match is null ? "自由配置の GUI プレビュー" : "連珠 · 中央開始 / 黒の禁手あり", 760, 596, 16, Bright);
-        Label(match is null ? "勝敗・禁手・珠型の判定は今後対応。" : "簡易開始方式 · タラグチ10は今後対応", 760, 624, 15, Mist);
-        Button(demoButton, match is null ? "デモ棋譜" : match.IsSelfPlay ? match.Paused ? "再開" : "一時停止" : "パス", match is null || (match.IsSelfPlay ? match.Result is null : match.HumanTurn && match.Position.Moves.Count >= 3 && record.Cursor == record.Moves.Count));
-        Button(clearButton, match is null ? "盤をクリア" : match.IsSelfPlay ? "対局を中断" : "投了", match?.Result is null);
-        if (match is not null) Button(backToSetup, "対局準備へ");
+        Label(record.Cursor == record.Moves.Count ? Short(MatchNotice, 23) : "棋譜を閲覧中 · ［最新へ］で再開", 760, 551, 17, Gold);
+        Label(match is null && series is null ? "自由配置の GUI プレビュー" : "連珠 · 中央開始 / 黒の禁手あり", 760, 596, 16, Bright);
+        Label(series is not null ? $"常用主系：黒 {series.BlackPrimary}系 / 白 {series.WhitePrimary}系" : match is null ? "勝敗・禁手・珠型の判定は今後対応。" : "簡易開始方式 · タラグチ10は今後対応", 760, 624, 15, Mist);
+        Button(demoButton, match is null ? series is null ? "デモ棋譜" : "待機中" : match.IsSelfPlay ? match.Paused ? "再開" : "一時停止" : "パス", match is null ? series is null : (match.IsSelfPlay ? match.Result is null : match.HumanTurn && match.Position.Moves.Count >= 3 && record.Cursor == record.Moves.Count));
+        Button(clearButton, series is not null ? "連続対局を停止" : match is null ? "盤をクリア" : match.IsSelfPlay ? "対局を中断" : "投了", series is not null || match?.Result is null);
+        if (match is not null || series is not null) Button(backToSetup, "対局準備へ");
         Label("M O V E   T I M E L I N E", 90, 709, 13, Aqua);
         Line(new(timeline.Left, 761), new(timeline.Right, 761), Mist * .25f, 2);
         float progress = record.Moves.Count == 0 ? 0 : record.Cursor / (float)record.Moves.Count;
@@ -283,6 +284,7 @@ internal sealed partial class WaterBoardGame : Game
     protected override void UnloadContent()
     {
         AppLog.Write("graphics.content.unload");
+        StopSeries();
         match?.Dispose();
         foreach (var texture in text.Values) texture.Dispose();
         canvas?.Dispose(); pixel?.Dispose(); disc?.Dispose(); blackStone?.Dispose(); whiteStone?.Dispose(); batch?.Dispose();

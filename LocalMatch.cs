@@ -43,6 +43,7 @@ internal sealed class EngineClient : IAsyncDisposable
     public string? BinarySha256 { get; }
     public string Name { get; private set; } = "";
     public string Version { get; private set; } = "";
+    public JsonElement? EngineSwitch { get; private set; }
     public EngineClient(EngineSpec engine, Action<string> log, string side = "engine")
     {
         this.log = log;
@@ -114,6 +115,7 @@ internal sealed class EngineClient : IAsyncDisposable
         if (root.GetProperty("type").GetString() != "ready" || root.GetProperty("protocol").GetString() != "renju-json-v1") throw new IOException("連珠用の通信仕様に対応していません");
         Name = root.GetProperty("name").GetString() ?? "Unknown";
         Version = root.GetProperty("version").GetString() ?? "Unknown";
+        if (root.TryGetProperty("engineSwitch", out var switching)) EngineSwitch = switching.Clone();
         AppLog.Write("engine.initialize.ready", new { side, pid = ProcessId, Name, Version });
     }
     public async Task<RMove> Choose(IReadOnlyList<RMove> moves, CancellationToken cancellation)

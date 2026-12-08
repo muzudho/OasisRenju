@@ -11,12 +11,16 @@ $engineBuild = if ($SelfContained) { 'artifacts/engine-win-x64-self-contained' }
 & (Join-Path $engineRepo 'scripts/Publish-Engine.ps1') -Destination $engineBuild -SelfContained:$SelfContained
 dotnet publish (Join-Path $repo 'OasisRenju.csproj') -c Release -r win-x64 --self-contained $SelfContained.IsPresent.ToString().ToLowerInvariant() -p:NuGetAudit=false --ignore-failed-sources -o $output
 if ($LASTEXITCODE -ne 0) { throw 'GUI publish failed' }
+dotnet publish (Join-Path $repo 'OasisRenju.Tools.RenjuEngineSwitch/OasisRenju.Tools.RenjuEngineSwitch.csproj') -c Release -r win-x64 --self-contained $SelfContained.IsPresent.ToString().ToLowerInvariant() -p:NuGetAudit=false --ignore-failed-sources -o (Join-Path $output 'tools/RenjuEngineSwitch')
+if ($LASTEXITCODE -ne 0) { throw 'Switch wrapper publish failed' }
 $engineOutput = Join-Path $output 'engines/Silicone'
 New-Item -ItemType Directory -Path $engineOutput -Force | Out-Null
 Copy-Item -Path (Join-Path $engineRepo "$engineBuild/*") -Destination $engineOutput -Recurse -Force
 [IO.File]::WriteAllText((Join-Path $output 'Start-LocalMatch.cmd'), "@echo off`r`n`"%~dp0OasisRenju.exe`" --local-match`r`n")
 [IO.File]::WriteAllText((Join-Path $output 'Start-SelfPlay.cmd'), "@echo off`r`n`"%~dp0OasisRenju.exe`" --self-play`r`n")
+[IO.File]::WriteAllText((Join-Path $output 'Start-Continuous.cmd'), "@echo off`r`n`"%~dp0OasisRenju.exe`" --continuous`r`n")
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Run-SelfPlay.ps1') -Destination (Join-Path $output 'Run-SelfPlay.ps1')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Update-SwitchSlot.ps1') -Destination (Join-Path $output 'Update-SwitchSlot.ps1')
 if ($Package) {
     $readme = @'
 OasisRenju __VERSION__ / Windows x64 / Silicone v0.1.0 同梱

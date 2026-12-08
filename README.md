@@ -72,7 +72,36 @@ dotnet run -- --self-play --headless --games 10 --output artifacts/selfplay
 
 指定した出力フォルダー（未指定なら `%LOCALAPPDATA%/OasisRenju/LocalMatch/SelfPlay`）の下に毎回別の `selfplay-日時-ID/` を作成し、各局の `game-0001/record.json`、黒白別の `black-engine.log` / `white-engine.log`、両者を区別した `engine.log`、全局の `summary.json` を保存します。棋譜の schemaVersion 2 は、黒白それぞれの種別・エンジン名・版・登録名・プロセスID・実行本体の SHA-256 と開始・終了時刻を持ちます。終局・中断・エラー時に両方の子プロセスを終了します。
 
-これらを将来の定期自己対局・分析記事の入力に使えます。定期実行のスケジュール設定とワラベンチャーへの記事投稿は、この版ではまだ接続していません。
+これらを将来の定期自己対局・分析記事の入力に使えます。ワラベンチャーへの記事投稿は、この版ではまだ接続していません。
+
+### 切替ラッパーと30分毎の連続対局（v0.4.0 ローカル版）
+
+準備画面の対局モードを［連続対局（30分毎・±2分）］にし、対象系統を選んで開始します。最初の1局はすぐ開始し、その後の開始予定に±2分の一様ジッターを付けます。対局の重複起動はせず、長引いた局・スリープ復帰による期限超過では過去の予定をまとめて実行しません。終了局面と次局予定時刻を表示し、［連続対局を停止］やウィンドウを閉じる操作で停止します。アプリ起動中に動く機能で、Windows の常駐サービスや Codex の定期タスクを登録するものではありません。
+
+系統本体の棚は `%LOCALAPPDATA%/OasisRenju/EngineSwitch/slots.json`、常用主系の制御は `instances/black/engine-switch.json` と `instances/white/engine-switch.json` に分かれます。**棚に共通の primary はありません。** 各インスタンスは自分の primary、切替要求、受付結果、状態記録を持ち、双方の engines が同じ1～9系の本体を参照できます。各局の比較用設定も `switch-snapshot/black/` と `white/` に独立保存し、2系対3系、次は3系対2系のように常用主系と候補を比較します。対局中の本体や参照先は交換しません。
+
+初期の1～3系は同じ Silicone 本体を参照します。系統番号を変えただけでは成長と判定しません。新版を開発・publishしたら、次のコマンドで未使用の系統へ配置できます。
+
+```powershell
+./scripts/Update-SwitchSlot.ps1 -Slot 1 -SourceDirectory ../KifuwarabeRenjuSilicone/artifacts/engine -Executable artifacts/OasisRenju-v0.4.0-continuous/OasisRenju.exe
+```
+
+配置は新しい `versions/slot-N-日時-ID/` にコピーして棚の参照先を更新する方式です。既存の実行ファイルは上書きしません。どちらかの常用主系・採用待ちの系統への配置は拒否するので、空いている番号を使ってください。ソースコードの改良・新しい版のビルドは別工程です。
+
+自動昇格の初期条件は、**現行の常用主系の本体と比較して40局以上、候補が黒・白で各20局以上、得点率65%以上**です。黒白から同数の棋譜を使い、勝ち1・引き分け0.5・負け0で数えます。同じSHA-256、別ルール、中断・エラーの対局は昇格根拠にしません。改版した本体は別集計になります。設定は棚の `promotion-policy.json` で変更できます。
+
+基準達成後は、該当インスタンスだけに切替要求を作り、次局境界で Shared の `EngineSwitchController` に採用させます。根拠棋譜・版のSHA-256・得点率・受付結果は各インスタンスの `promotion-decisions/` に残ります。黒の昇格で白の主系を変更しません。画面のカードにはその局で実際に使った系統、下部には比較基準となる黒白それぞれの常用主系を表示します。
+
+棋譜の保存先は `%LOCALAPPDATA%/OasisRenju/LocalMatch/Continuous/`。初登場の序盤8手（回転・反転を同一視）や初使用の本体を `article-candidate.json` / `.md` に残し、同じ棋譜を重複して候補にしません。昇格の比較根拠も記事素材にできます。初登場の変化や採用基準の達成を、一般的な棋力向上の証明とは扱いません。記事の選定・編集・ワラベンチャーへの公開は別工程です。
+
+```powershell
+# 画面を開く
+dotnet run -- --continuous
+# 画面なしで連続対局（Ctrl+Cで停止）。各組合せは黒白交換して巡回
+dotnet run -- --continuous --headless --slots 1,2,3 --output artifacts/continuous
+# インスタンスを指定した手動の次回主系変更（棚ルートではなく制御ルート）
+dotnet run -- --request-primary 3 --switch-root "$env:LOCALAPPDATA/OasisRenju/EngineSwitch/instances/black"
+```
 
 ## GUI プレビュー「夜の水盤」
 
