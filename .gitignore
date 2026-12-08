@@ -1,0 +1,14 @@
+bin/
+obj/
+artifacts/
+
+# Visual Studio の個人設定・ロックされるインデックス
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# ローカル実行ログ・クラッシュダンプ
+*.log
+*.dmp
