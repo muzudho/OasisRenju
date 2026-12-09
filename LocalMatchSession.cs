@@ -107,7 +107,7 @@ internal sealed class LocalMatch : IDisposable
                 if (!initialized)
                 {
                     initialized = true;
-                    foreach (var side in sides.Where(s => s.Client is not null)) { side.Name = side.Client!.Name; side.Version = side.Client.Version; }
+                    foreach (var side in sides.Where(s => s.Client is not null)) { side.Name = side.Engine?.Name ?? side.Client!.Name; side.Version = side.Client!.Version; }
                     Notice = HumanTurn ? "あなたの手番です" : "エンジン同士の対局を開始します";
                     Save(final: false);
                 }
@@ -194,7 +194,7 @@ internal sealed class LocalMatch : IDisposable
         {
             Directory.CreateDirectory(RecordDirectory);
             string path = Path.Combine(RecordDirectory, "record.json"), temporary = path + ".tmp";
-            object Player(Side side) => new { kind = side.Engine is null ? "human" : "engine", name = side.Name, version = side.Version, registrationName = side.Engine?.Name, processId = side.Client?.ProcessId, binary = side.Client?.BinaryPath, binarySha256 = side.Client?.BinarySha256, engineSwitch = side.Client?.EngineSwitch };
+            object Player(Side side) => new { kind = side.Engine is null ? "human" : "engine", name = side.Name, version = side.Version, registrationName = side.Engine?.Name, processId = side.Client?.ProcessId, binary = side.Client?.BinaryPath, binarySha256 = side.Client?.BinarySha256, engineOptions=side.Engine?.Options,appliedOptions=side.Client?.AppliedOptions, engineSwitch = side.Client?.EngineSwitch };
             File.WriteAllText(temporary, JsonSerializer.Serialize(new
             {
                 schemaVersion = 2, rule = "renju-centre-first-v1", mode = IsSelfPlay ? "engine-engine" : "human-engine", humanColour = HumanColour,

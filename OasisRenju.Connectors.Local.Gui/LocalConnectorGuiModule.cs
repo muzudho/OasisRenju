@@ -16,6 +16,9 @@ public sealed class LocalConnectorGuiModule : IConnectorGuiModule, IDisposable
     private bool watching;
     private string? message;
     private KeyboardState prior;
+    private LeagueRegistration[] entryRows=[];
+    private int entryPage;
+    private DateTime nextEntryRefresh;
     private readonly Button start = new(new(170, 720, 410, 64), "連続対局を開始", .4f);
     private readonly Button stop = new(new(610, 720, 300, 64), "停止", .4f);
     private readonly Button watch = new(new(940, 720, 300, 64), "観戦", .4f);
@@ -42,8 +45,15 @@ public sealed class LocalConnectorGuiModule : IConnectorGuiModule, IDisposable
         context.RegisterConnection(ConnectionId, Activity, connector.StopAsync, Dispose);
         try { settings = LocalConnectorSettings.Load(settingsPath); settings.Validate(); }
         catch (Exception e) when (e is not OutOfMemoryException) { message = "設定を確認してください: " + e.Message; }
+        if(settings.LeagueEnabled){start.Bounds=new(170,850,410,64);stop.Bounds=new(610,850,300,64);watch.Bounds=new(940,850,300,64);import.Bounds=new(970,930,650,50);}
     }
-    public void Open() { IsOpen = true; watching = false; }
+    public void Open() { IsOpen = true; watching = false; RefreshEntries(); }
+    private void RefreshEntries()
+    {
+        try{entryRows=CandidateInbox.Read(settings.GameOasisDataDirectory).OrderBy(e=>e.Id.StartsWith("io.github.muzudho.renju-league-")?0:1).ToArray();}
+        catch(Exception e)when(e is IOException or System.Text.Json.JsonException){message=e.Message;}
+        nextEntryRefresh=DateTime.UtcNow.AddSeconds(2);
+    }
     public void Hide() { IsOpen = false; watching = false; }
     public bool OpenConnection(string connectionId, bool watch)
     {
@@ -61,6 +71,17 @@ public sealed class LocalConnectorGuiModule : IConnectorGuiModule, IDisposable
         {
             if (lobby.IsHit(point)) { Hide(); host.ReturnToLobby(); return; }
             if (watching) { if (back.IsHit(point)) watching = false; return; }
+            if(settings.LeagueEnabled)
+            {
+                if(new Rectangle(170,930,360,50).Contains(point)){entryPage=(entryPage+1)%Math.Max(1,(entryRows.Length+8)/9);return;}
+                if(!connector.IsRunning)
+                    for(int i=0;i<9;i++)if(new Rectangle(170,330+i*52,780,46).Contains(point)&&entryPage*9+i<entryRows.Length)
+                    {
+                        var ids=(settings.SelectAllEntries?entryRows.Take(9).Select(e=>e.Id):settings.EntryIds).ToHashSet();string id=entryRows[entryPage*9+i].Id;
+                        if(!ids.Remove(id)){if(ids.Count>=9){message="参加者は最大9名です。";return;}ids.Add(id);}
+                        settings=settings with{SelectAllEntries=false,EntryIds=ids.ToArray()};return;
+                    }
+            }
             if (stop.IsHit(point)) { _ = connector.StopAsync(); return; }
             if (watch.IsHit(point)) { watching = true; return; }
             if (connector.IsRunning) return;
@@ -76,7 +97,7 @@ public sealed class LocalConnectorGuiModule : IConnectorGuiModule, IDisposable
                 var package = host.FindConnector("RENJU") ?? throw new InvalidOperationException("コネクターを登録し直してください。");
                 settings.Save(settingsPath);
                 connector.Start(settings, Path.GetDirectoryName(package.Executable)!);
-                host.Started(ConnectionId, new(Title, "連珠", "ローカル / " + string.Join("・", settings.Slots) + "系", "Silicone（黒白は別プロセス）"));
+                host.Started(ConnectionId, new(Title, "連珠", settings.LeagueEnabled?"連珠リーグ / 最大9エントリー":"ローカル / " + string.Join("・", settings.Slots) + "系", "Silicone（黒白は別プロセス）"));
                 host.Log("連珠連続対局開始", string.Join(",", settings.Slots)); message = null;
             }
         }
@@ -84,6 +105,7 @@ public sealed class LocalConnectorGuiModule : IConnectorGuiModule, IDisposable
     }
     public void UpdateKeyboard(KeyboardState keyboard, GameTime time, bool acceptsInput)
     {
+        if(DateTime.UtcNow>=nextEntryRefresh)RefreshEntries();
         if (IsOpen && acceptsInput && keyboard.IsKeyDown(Keys.Escape) && prior.IsKeyUp(Keys.Escape))
         { if (watching) watching = false; else { Hide(); host.ReturnToLobby(); } }
         prior = keyboard;
@@ -129,6 +151,30 @@ public sealed class LocalConnectorGuiModule : IConnectorGuiModule, IDisposable
         }
         else
         {
+            if(settings.LeagueEnabled)
+            {
+                Text($"リーグ / 完了 {state.CompletedGames} 局 / {settings.IntervalSeconds/60:0.##} 分 ± {settings.JitterSeconds/60:0.##} 分",170,280,1500,.32f);
+                for(int i=0;i<9;i++)
+                {
+                    int index=entryPage*9+i;if(index>=entryRows.Length)break;var entry=entryRows[index];
+                    bool selected=settings.SelectAllEntries?index<9:settings.EntryIds.Contains(entry.Id);
+                    draw.FillRectangle(new(170,330+i*52,780,46),selected?new Color(25,65,72):new Color(20,32,40));
+                    Text((selected?"☑ ":"☐ ")+entry.Name,190,330+i*52,740,.3f);
+                }
+                if(entryRows.Length==0)Text("連珠のコンピューターエントリーを登録してください。",170,350,780,.32f);
+                Text("順位 / 勝－分－敗 / 得点率",1030,280,700,.32f);
+                int rank=0;foreach(var row in (state.Standings??[]).Where(s=>s.Active).Take(9))
+                {
+                    Text($"{++rank}. {row.Name}",1030,330+(rank-1)*52,700,.28f);
+                    Text($"{row.Wins}－{row.Draws}－{row.Losses} / {(row.Games==0?0:row.Points/row.Games):P0} / {row.Version.Split('+')[0]}",1030,351+(rank-1)*52,700,.23f);
+                }
+                start.Bounds=new(170,850,410,64);stop.Bounds=new(610,850,300,64);watch.Bounds=new(940,850,300,64);import.Bounds=new(970,930,650,50);
+                start.IsEnabled=!connector.IsRunning;stop.IsEnabled=connector.IsRunning;watch.IsEnabled=state.Stones is not null;import.IsEnabled=!connector.IsRunning;
+                DrawButton(start);DrawButton(stop);DrawButton(watch);DrawButton(import);
+                DrawButton(new Button(new(170,930,360,50),$"参加者一覧 {entryPage+1} / {Math.Max(1,(entryRows.Length+8)/9)}",.3f));
+                if(message is not null)Text(message,170,985,1500,.24f);
+                draw.End();return;
+            }
             Text($"完了 {state.CompletedGames} 局 / 黒白のエンジンを別々に起動して対局", 170, 310);
             Text($"間隔 {settings.IntervalSeconds / 60:0.##} 分 ± {settings.JitterSeconds / 60:0.##} 分", 170, 400);
             // Labels use ordinary host drawing so no additional graphics device is constructed.

@@ -44,6 +44,8 @@ internal sealed class EngineClient : IAsyncDisposable
     private readonly Task stderr;
     private readonly CancellationTokenSource stop = new();
     private readonly string side;
+    private readonly IReadOnlyDictionary<string,string>? requestedOptions;
+    public JsonElement? AppliedOptions {get;private set;}
     private bool disposed;
     public int ProcessId { get; }
     public string BinaryPath { get; }
@@ -55,7 +57,7 @@ internal sealed class EngineClient : IAsyncDisposable
     {
         this.log = log;
         this.side = side;
-        if (engine.Options is { Count: > 0 }) throw new FormatException("この初版はエントリーのエンジンオプションに未対応です。エンジン本体を選択してください。");
+        requestedOptions=engine.Options is null?null:new Dictionary<string,string>(engine.Options);
         string path = Path.GetFullPath(engine.Executable);
         if (!File.Exists(path)) throw new FileNotFoundException("エンジンが見つかりません", path);
         string assembly = Path.ChangeExtension(path, ".dll");
@@ -119,11 +121,18 @@ internal sealed class EngineClient : IAsyncDisposable
         AppLog.Write("engine.initialize.begin", new { side, pid = ProcessId });
         // A switching wrapper and its child can each be held at process startup by antivirus scanning.
         // Only initialization gets this budget; move responses retain their shorter deadline.
-        using var reply = await Exchange(new { type = "hello", protocol = "renju-json-v1" }, TimeSpan.FromMinutes(5), cancellation);
+        using var reply = await Exchange(new { type = "hello", protocol = "renju-json-v1", options=requestedOptions }, TimeSpan.FromMinutes(5), cancellation);
         var root = reply.RootElement;
         if (root.GetProperty("type").GetString() != "ready" || root.GetProperty("protocol").GetString() != "renju-json-v1") throw new IOException("連珠用の通信仕様に対応していません");
         Name = root.GetProperty("name").GetString() ?? "Unknown";
         Version = root.GetProperty("version").GetString() ?? "Unknown";
+        if(root.TryGetProperty("acceptedOptions",out var applied))AppliedOptions=applied.Clone();
+        if(requestedOptions is {Count:>0})
+        {
+            string Normalize(string value)=>value switch{"1"=>"true","0"=>"false",_=>value.ToLowerInvariant()};
+            if(AppliedOptions is not {ValueKind:JsonValueKind.Object} accepted || requestedOptions.Any(p=>!accepted.TryGetProperty(p.Key,out var value)||Normalize(value.GetString()??"")!=Normalize(p.Value)))
+                throw new IOException("エンジンが指定オプションの適用を確認できませんでした。オプション対応版を登録してください。");
+        }
         if (root.TryGetProperty("engineSwitch", out var switching)) EngineSwitch = switching.Clone();
         AppLog.Write("engine.initialize.ready", new { side, pid = ProcessId, Name, Version });
     }

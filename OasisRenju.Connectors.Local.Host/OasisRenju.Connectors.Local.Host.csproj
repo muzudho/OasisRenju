@@ -1,4 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0-windows</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><Version>0.1.1</Version></PropertyGroup>
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0-windows</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><Version>0.2.0</Version></PropertyGroup>
   <ItemGroup><ProjectReference Include="../OasisRenju.Connectors.Local.Gui/OasisRenju.Connectors.Local.Gui.csproj" /><None Include="../connectors/LocalConnector/connector.json" Link="connector.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
 </Project>

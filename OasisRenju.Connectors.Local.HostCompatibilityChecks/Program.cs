@@ -5,8 +5,9 @@ using GameOasis.Shared.Gui.Connectors;
 using Microsoft.Xna.Framework;
 using StationeryUI.Platform;
 
-if (args.Length != 1) throw new ArgumentException("Expected connector package directory");
-string package = Path.GetFullPath(args[0]);
+bool leagueMode=args is ["--league",_];
+if (args.Length != 1 && !leagueMode) throw new ArgumentException("Expected [--league] connector package directory");
+string package = Path.GetFullPath(args[^1]);
 string output = Path.GetFullPath("artifacts/host-abi-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(output);
 Environment.SetEnvironmentVariable("GAMEOASIS_DATA_DIRECTORY", Path.Combine(output, "lobby"));
@@ -19,7 +20,14 @@ string black = Path.Combine(shelf, "instances/black"); Directory.CreateDirectory
 File.WriteAllText(Path.Combine(black, "engine-switch.json"), JsonSerializer.Serialize(new { schemaVersion = 1, primary = 2, engines }, json));
 File.WriteAllText(Path.Combine(black, "request-primary.json"), JsonSerializer.Serialize(new Dictionary<string,object> { ["request-primary"] = 1, ["request-id"] = Guid.NewGuid().ToString("N") }));
 string config = Path.Combine(output, "settings.local.json");
-File.WriteAllText(config, JsonSerializer.Serialize(new { schemaVersion = 1, slots = new[] {2,3}, intervalSeconds = 2, jitterSeconds = 0, switchRoot = shelf, outputDirectory = records }, json));
+File.WriteAllText(config, JsonSerializer.Serialize(new { schemaVersion = 1, leagueEnabled=leagueMode,gameOasisDataDirectory=Path.Combine(output,"lobby"),slots = new[] {2,3}, intervalSeconds = 2, jitterSeconds = 0, switchRoot = shelf, outputDirectory = records }, json));
+string loadedConfig=Path.Combine(output,"lobby/RenjuConnector/settings.local.json");Directory.CreateDirectory(Path.GetDirectoryName(loadedConfig)!);File.Copy(config,loadedConfig);
+if(leagueMode)
+{
+    string data=Path.Combine(output,"lobby");Directory.CreateDirectory(Path.Combine(data,"GtpEngines"));Directory.CreateDirectory(Path.Combine(data,"Players"));
+    File.WriteAllText(Path.Combine(data,"GtpEngines/gtp-engine-list.json"),JsonSerializer.Serialize(new{engines=new[]{new{id="silicone",displayName="Silicone",executablePath=Path.Combine(package,"engines/Silicone/KifuwarabeRenjuSilicone.exe"),arguments=""}}},json));
+    File.WriteAllText(Path.Combine(data,"Players/player-list.json"),JsonSerializer.Serialize(new{players=Enumerable.Range(1,2).Select(i=>new{id="entry-"+i,displayName="Silicone entry "+i,kind="computer",engineProfileId="silicone",engineOptionOverrides=new Dictionary<string,string>{{"ImmediateWin",(i==2).ToString()},{"ImmediateDefense","False"},{"DoubleThreat","False"},{"PreemptiveDefense","False"}}}).ToArray()},json));
+}
 Console.WriteLine("HOST_CONTRACT " + typeof(ConnectorGuiContext).Assembly.Location);
 using var loaded = ConnectorGuiModuleLoader.LoadOwned(Path.Combine(package, "connector.json"))!;
 var module = loaded.Module;
@@ -34,16 +42,17 @@ module.Initialize(new ConnectorGuiContext
 });
 try
 {
-    module.Open(); module.Click(new Point(200,640)); module.Click(new Point(200,750)); module.Hide();
+    module.Open(); module.Click(new Point(200,leagueMode?880:750)); module.Hide();
     var watch = Stopwatch.StartNew();
     int count = 0;
     while (watch.Elapsed < TimeSpan.FromMinutes(9))
     {
         var state = activity!();
         if (state.Phase == "Error") throw new Exception(state.Status);
-        if (File.Exists(Path.Combine(records,"continuous-state.json")))
+        string stateFile=Path.Combine(records,leagueMode?"league-state.json":"continuous-state.json");
+        if (File.Exists(stateFile))
         {
-            try { count = JsonNode.Parse(File.ReadAllText(Path.Combine(records,"continuous-state.json")))!["round"]!.GetValue<int>(); }
+            try { count = JsonNode.Parse(File.ReadAllText(stateFile))!["round"]!.GetValue<int>(); }
             catch (IOException) { }
         }
         if (count >= 2) break;
@@ -53,6 +62,13 @@ try
     if (count < 2) throw new TimeoutException("Two hidden games did not finish");
     await stop!();
     if (module.IsRunning) throw new Exception("Worker still running after stop");
+    if(leagueMode)
+    {
+        foreach(string record in Directory.EnumerateFiles(records,"record.json",SearchOption.AllDirectories))
+        {var r=JsonNode.Parse(File.ReadAllText(record))!;if(r["players"]!["black"]!["engineSwitch"] is not null||r["players"]!["white"]!["engineSwitch"] is not null)throw new Exception("Unexpected switching wrapper");}
+        Console.WriteLine("PASS real host contracts: direct-entry league; two hidden games; no wrappers; stop completed");
+        Console.WriteLine("HOST_LEAGUE_ABI_OK "+output);return;
+    }
     var receipt = JsonNode.Parse(File.ReadAllText(Path.Combine(black,"request-primary-result.json")))!;
     if (receipt["status"]!.GetValue<string>() != "accepted") throw new Exception("Switch was not accepted");
     var control = JsonNode.Parse(File.ReadAllText(Path.Combine(black,"engine-switch.json")))!;

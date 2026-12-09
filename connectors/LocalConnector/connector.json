@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "id": "io.github.muzudho.oasisrenju.connectors.local",
   "displayName": "連珠ローカル対局コネクター",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "executable": "OasisRenju.Connectors.Local.Host.exe",
   "protocol": "RENJU",
   "transport": "game-oasis.renju-stdio.v1",
   "guiModule": { "apiVersion": 1, "assembly": "OasisRenju.Connectors.Local.Gui.dll", "type": "OasisRenju.Connectors.Local.Gui.LocalConnectorGuiModule" },
-  "capabilities": ["continuous-play", "stop", "json-records", "engine-switching", "local-watch"],
+  "capabilities": ["continuous-play", "stop", "json-records", "entry-league", "engine-options", "candidate-inbox", "local-watch"],
   "configuration": { "format": "json-file", "example": "settings.example.json", "localFileSuffix": ".local.json", "containsCredentials": false }
 }

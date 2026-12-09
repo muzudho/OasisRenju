@@ -7,6 +7,7 @@ using System.Diagnostics;
 using System.Text.Json;
 
 if (args is ["--capture", var content, var captureOutput]) { ConnectorCapture.Run(content, captureOutput); return; }
+if (args is ["--capture-league",var leagueContent,var leagueOutput,var leagueData]) { ConnectorCapture.Run(leagueContent,leagueOutput,leagueData);return; }
 if (args is ["--failure", var failurePackage])
 {
     string file = Path.GetFullPath("artifacts/unusable-output-" + Guid.NewGuid().ToString("N"));
@@ -28,7 +29,7 @@ async Task Until(Func<bool> condition, string label)
     var deadline = Stopwatch.StartNew();
     while (!condition()) { if (deadline.Elapsed > TimeSpan.FromMinutes(8)) throw new TimeoutException(label); await Task.Delay(25); }
 }
-var settings = new LocalConnectorSettings { SwitchRoot = Path.Combine(output, "shelf"), OutputDirectory = Path.Combine(output, "records"), IntervalSeconds = 2, JitterSeconds = 0 };
+var settings = new LocalConnectorSettings { LeagueEnabled=false, SwitchRoot = Path.Combine(output, "shelf"), OutputDirectory = Path.Combine(output, "records"), IntervalSeconds = 2, JitterSeconds = 0 };
 string config = Path.Combine(output, "settings.local.json"); settings.Save(config);
 try { (settings with { Slots = [2, 2] }).Validate(); throw new Exception("invalid config accepted"); } catch (InvalidDataException) { }
 Check(LocalConnectorSettings.Load(config).Slots.SequenceEqual([2,3]), "settings validate and round-trip");

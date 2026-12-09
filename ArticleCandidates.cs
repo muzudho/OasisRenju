@@ -4,7 +4,7 @@ using System.Text.Json;
 
 internal static class ArticleCandidates
 {
-    private sealed record Index(List<string> Games, List<string> Openings, List<string> Binaries);
+    private sealed record Index(List<string> Games, List<string> Openings, List<string> Binaries,List<string>? Configurations=null);
     public static string? Pick(string recordDirectory, string archiveRoot)
     {
         Directory.CreateDirectory(archiveRoot);
@@ -27,8 +27,23 @@ internal static class ArticleCandidates
         }
         string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
         string game = Hash(Canonical(moves.Length)), opening = Hash(Canonical(Math.Min(8, moves.Length)));
+        string? blackConfiguration=null,whiteConfiguration=null;
+        string leagueFile=Path.Combine(recordDirectory,"league-game.json");
+        if(File.Exists(leagueFile))
+        {
+            using var league=JsonDocument.Parse(File.ReadAllText(leagueFile));
+            blackConfiguration=league.RootElement.GetProperty("black").GetProperty("id").GetString();whiteConfiguration=league.RootElement.GetProperty("white").GetProperty("id").GetString();
+            game=Hash(Canonical(moves.Length)+"|"+blackConfiguration+"|"+whiteConfiguration);
+        }
         if (index.Games.Contains(game)) return null;
         var reasons = new List<string>();
+        var configurations=index.Configurations??[];
+        if(blackConfiguration is not null && whiteConfiguration is not null)
+        {
+            string comparison=string.Join("|",new[]{blackConfiguration,whiteConfiguration}.Order(StringComparer.Ordinal));
+            if(!configurations.Contains(comparison)){configurations.Add(comparison);reasons.Add("この本体・設定の組合せは、この記録群で初対戦");}
+            index=index with{Configurations=configurations};
+        }
         if (!index.Openings.Contains(opening)) reasons.Add("対称形をまとめた序盤8手が、この記録群で初登場");
         string Identity(JsonElement player) => player.TryGetProperty("engineSwitch", out var sw) && sw.ValueKind == JsonValueKind.Object ? sw.GetProperty("binarySha256").GetString()! : player.GetProperty("binarySha256").GetString() ?? "unknown";
         var players = root.GetProperty("players");
@@ -41,7 +56,7 @@ internal static class ArticleCandidates
         SwitchingSlots.Atomic(indexPath, index);
         if (reasons.Count == 0) return null;
         string path = Path.Combine(recordDirectory, "article-candidate.json");
-        SwitchingSlots.Atomic(path, new { schemaVersion = 1, status = "candidate", record = Path.Combine(recordDirectory, "record.json"), result, moves = moves.Length, reasons, sameBinary, growthAssessment = "未判定。新しい棋譜や版は、棋力向上の証明ではない。", blackBinary = black, whiteBinary = white });
+        SwitchingSlots.Atomic(path, new { schemaVersion = 1, status = "candidate", record = Path.Combine(recordDirectory, "record.json"), result, moves = moves.Length, reasons, sameBinary,blackConfiguration,whiteConfiguration, growthAssessment = "未判定。新しい棋譜や版は、棋力向上の証明ではない。", blackBinary = black, whiteBinary = white });
         File.WriteAllText(Path.Combine(recordDirectory, "article-candidate.md"), $"# 自己対局分析の記事候補\n\n結果: {result} / {moves.Length}手\n\n" + string.Join("\n", reasons.Select(r => "- " + r)) + $"\n\n黒白の本体: {(sameBinary ? "同一" : "異なる")}。成長は未判定。色交換した複数局と旧主系との比較が必要です。\n\n棋譜: record.json\n");
         return path;
     }

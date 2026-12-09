@@ -6,6 +6,11 @@ public sealed record LocalConnectorSettings
 {
     public int SchemaVersion { get; init; } = 1;
     public int[] Slots { get; init; } = [2, 3];
+    public bool LeagueEnabled {get;init;}=true;
+    public bool SelectAllEntries {get;init;}=true;
+    public string[] EntryIds {get;init;}=[];
+    public string GameOasisDataDirectory {get;init;}=CandidateInbox.DefaultDataRoot;
+    public string SourceRepository {get;init;}="";
     public double IntervalSeconds { get; init; } = 1800;
     public double JitterSeconds { get; init; } = 120;
     public string SwitchRoot { get; init; } = SwitchingSlots.DefaultRoot;
@@ -23,6 +28,7 @@ public sealed record LocalConnectorSettings
             throw new InvalidDataException("対局間隔はジッターより長く、1年以内にしてください。");
         if (!Path.IsPathFullyQualified(SwitchRoot) || !Path.IsPathFullyQualified(OutputDirectory))
             throw new InvalidDataException("保存先は絶対パスで指定してください。");
+        if(EntryIds is null || EntryIds.Distinct().Count()!=EntryIds.Length || EntryIds.Length>9 || !Path.IsPathFullyQualified(GameOasisDataDirectory))throw new InvalidDataException("リーグ参加者は重複なしで最大9名です。");
     }
     public void Save(string path) { Validate(); SwitchingSlots.Atomic(path, this); }
 }
@@ -30,7 +36,7 @@ public sealed record LocalConnectorSettings
 public sealed record ConnectorStone(int X, int Y, int Colour);
 public sealed record LocalConnectorSnapshot(bool IsRunning, string Phase, string Status, int CompletedGames = 0,
     DateTimeOffset? NextDue = null, ConnectorStone[]? Stones = null, string? RecordDirectory = null,
-    string? Black = null, string? White = null, int? BlackPid = null, int? WhitePid = null);
+    string? Black = null, string? White = null, int? BlackPid = null, int? WhitePid = null,LeagueScore[]? Standings=null);
 
 /// <summary>The worker owns all match state. Views read immutable snapshots and never advance a game.</summary>
 public sealed class LocalConnector : IDisposable
@@ -46,10 +52,10 @@ public sealed class LocalConnector : IDisposable
     {
         settings.Validate();
         // Freeze caller-owned arrays before leaving the UI thread.
-        settings = settings with { Slots = settings.Slots.ToArray() };
+        settings = settings with { Slots = settings.Slots.ToArray(),EntryIds=settings.EntryIds.ToArray() };
         string engine = Path.Combine(Path.GetFullPath(packageDirectory), "engines", "Silicone", "KifuwarabeRenjuSilicone.exe");
         string wrapper = Path.Combine(Path.GetFullPath(packageDirectory), "tools", "RenjuEngineSwitch", "OasisRenju.Tools.RenjuEngineSwitch.exe");
-        if (!File.Exists(engine) || !File.Exists(wrapper)) throw new FileNotFoundException("同梱エンジンまたは切替ラッパーがありません。コネクター一式を展開してください。");
+        if (!settings.LeagueEnabled && (!File.Exists(engine) || !File.Exists(wrapper))) throw new FileNotFoundException("同梱エンジンまたは切替ラッパーがありません。コネクター一式を展開してください。");
         lock (gate)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
@@ -70,6 +76,37 @@ public sealed class LocalConnector : IDisposable
                 {
                     log = new DiagnosticLog(Path.Combine(settings.OutputDirectory, "ConnectorLogs"));
                     log.Write("connector.started", new { settings.Slots, settings.IntervalSeconds, settings.JitterSeconds, settings.OutputDirectory, settings.SwitchRoot });
+                    if(settings.LeagueEnabled)
+                    {
+                        LeagueRegistration[] Entries()=>CandidateInbox.Read(settings.GameOasisDataDirectory)
+                            .Where(e=>settings.SelectAllEntries || settings.EntryIds.Contains(e.Id,StringComparer.Ordinal))
+                            .OrderBy(e=>e.Id.StartsWith("io.github.muzudho.renju-league-")?0:1).Take(9).ToArray();
+                        using var league=new LeagueMatches(settings.OutputDirectory,settings.GameOasisDataDirectory,Entries,TimeSpan.FromSeconds(settings.IntervalSeconds),TimeSpan.FromSeconds(settings.JitterSeconds));
+                        string initialized=Path.Combine(settings.GameOasisDataDirectory,"RenjuLeague/presets-initialized.json");
+                        string validation=Path.Combine(Path.GetFullPath(packageDirectory),"engine-validation.json");
+                        if(!File.Exists(initialized)&&File.Exists(validation))
+                        {
+                            var verified=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(validation))!;
+                            var seed=LeagueMatches.Identify(new("seed","Silicone",engine));
+                            if(verified["validated"]?.GetValue<bool>()!=true||verified["binaryHash"]?.GetValue<string>()!=seed.BinaryHash)throw new IOException("同梱エンジンが検証時から変わっています。");
+                            CandidateInbox.Register(settings.GameOasisDataDirectory,engine,seed.Version);
+                        }
+                        using var feed=new CandidateSourceFeed(settings,Path.GetFullPath(packageDirectory));
+                        string? last=null;
+                        while(!token.IsCancellationRequested)
+                        {
+                            league.Tick();var match=league.Match;bool playing=match is {Result:null};
+                            Volatile.Write(ref snapshot,new(true,league.Error is not null?"Error":playing&&!match!.IsInitializing?"Playing":"Waiting",
+                                league.Error??(playing?match!.Notice:league.Status),league.Standings.Sum(s=>s.Games)/2,league.NextDue,
+                                match?.Position.Moves.Select((m,i)=>new ConnectorStone(m.X,m.Y,i%2+1)).ToArray(),match?.RecordDirectory,
+                                match?.PlayerName(1),match?.PlayerName(2),match?.ProcessId(1),match?.ProcessId(2),league.Standings));
+                            string state=Snapshot.Phase+Snapshot.RecordDirectory;
+                            if(state!=last){log.Write("league.state",Snapshot);last=state;}
+                            if(league.Error is not null)throw new InvalidOperationException(league.Error);
+                            await Task.Delay(20,token).ConfigureAwait(false);
+                        }
+                        return;
+                    }
                     SwitchingSlots.Bootstrap(settings.SwitchRoot, new("Silicone", engine));
                     using var series = new ContinuousMatches(settings.SwitchRoot, wrapper, settings.OutputDirectory, settings.Slots,
                         interval: TimeSpan.FromSeconds(settings.IntervalSeconds), jitter: TimeSpan.FromSeconds(settings.JitterSeconds), moveDelay: 100);

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net8.0-windows</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><Version>0.1.1</Version>
+    <TargetFramework>net8.0-windows</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><Version>0.2.0</Version>
     <GameOasisRoot Condition="'$(GameOasisRoot)' == ''">$(MSBuildThisFileDirectory)../../KifuwarabeGo2026</GameOasisRoot>
     <DefineConstants>$(DefineConstants);RENJU_CONNECTOR</DefineConstants>
   </PropertyGroup>
@@ -8,6 +8,6 @@
     <ProjectReference Include="../OasisRenju.Rules/OasisRenju.Rules.csproj" />
     <ProjectReference Include="../OasisRenju.EngineSwitching/OasisRenju.EngineSwitching.csproj" Aliases="PrivateSwitch" />
     <ProjectReference Include="$(GameOasisRoot)/GameOasis.Shared.Gui/GameOasis.Shared.Gui.csproj" />
-    <Compile Include="../BoardRecord.cs;../LocalMatch.cs;../LocalMatchSession.cs;../DiagnosticLog.cs;../SwitchingSlots.cs;../ArticleCandidates.cs;../ContinuousMatches.cs;../AutoPromotion.cs" />
+    <Compile Include="../BoardRecord.cs;../LocalMatch.cs;../LocalMatchSession.cs;../DiagnosticLog.cs;../SwitchingSlots.cs;../ArticleCandidates.cs;../ContinuousMatches.cs;../AutoPromotion.cs;../LeagueMatches.cs;../CandidateInbox.cs" />
   </ItemGroup>
 </Project>

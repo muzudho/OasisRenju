@@ -13,12 +13,14 @@ internal sealed class ConnectorCapture : Game
     private ScreenCanvas canvas = null!;
     private RenderTarget2D target = null!;
     private int frame;
-    private ConnectorCapture(string content, string output)
+    private ConnectorCapture(string content, string output,string? dataRoot)
     {
         this.output = Path.GetFullPath(output); Directory.CreateDirectory(this.output);
         Content.RootDirectory = Path.GetFullPath(content);
         _ = new GraphicsDeviceManager(this) { PreferredBackBufferWidth = 1280, PreferredBackBufferHeight = 720 };
-        module = new(Path.Combine(this.output, "capture-settings.local.json"));
+        string settings=Path.Combine(this.output,"capture-settings.local.json");
+        if(dataRoot is not null)File.WriteAllText(settings,System.Text.Json.JsonSerializer.Serialize(new{leagueEnabled=true,gameOasisDataDirectory=Path.GetFullPath(dataRoot)}));
+        module = new(settings);
         module.Initialize(new ConnectorGuiContext
         {
             Drawing = () => draw, DrawBackground = () => draw.FillRectangle(new(0,0,1920,1080), new Color(6,17,28)),
@@ -28,10 +30,10 @@ internal sealed class ConnectorCapture : Game
         });
         module.Open();
     }
-    public static void Run(string content, string output)
+    public static void Run(string content, string output,string? dataRoot=null)
     {
         Exception? failure = null;
-        var thread = new Thread(() => { try { using var game = new ConnectorCapture(content, output); game.Run(); } catch (Exception e) { failure = e; } });
+        var thread = new Thread(() => { try { using var game = new ConnectorCapture(content, output,dataRoot); game.Run(); } catch (Exception e) { failure = e; } });
         thread.SetApartmentState(ApartmentState.STA); thread.Start(); thread.Join();
         if (failure is not null) throw new Exception("Connector capture failed", failure);
     }

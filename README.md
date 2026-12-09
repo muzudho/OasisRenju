@@ -4,6 +4,26 @@ Game Oasis 向けの連珠 GUI です。C# と MonoGame で、ローカル PC �
 
 ## 連珠ローカル対局コネクター
 
+### 開発版 0.2.0：単一エンジン・複数設定のリーグ
+
+既定はゲームオアシスのコンピューターエントリーを直接起動するリーグです。参加者は任意に選択でき、最大9名です。各対局は黒白の別プロセスで行い、対戦回数の少ない組合せから黒白を交換して総当たりします。既定の間隔は30分±2分。切替ラッパーは通しません。
+
+思考エンジンは **KifuwarabeRenjuSilicone ひとつ**です。9エントリーは同じ実行ファイルを参照し、即勝ち・即負け防御・両狙い・先回り防御の4オプションを変えた比較設定です。本体のハッシュ、起動引数、実効オプションが同じ登録は同一参加者として扱います。棋譜には要求した設定とエンジンが実際に適用した設定を両方保存します。設定を確認できない旧エンジンを、黙って設定付きとして扱いません。
+
+順位表は保存先の `league-table.json`、参加版の記録は各棋譜フォルダーの `league-game.json`、予定は `league-state.json` です。勝ち1点・引き分け0.5点。中断・エラー・反則は通常の勝率へ混ぜません。本体や設定の更新後は別参加版として記録し、旧版の成績は残します。基準役の自動更新は、その基準役との直接対局40局以上・黒白各20局以上・得点率65%以上で判定し、`league-champion.json` に根拠を保存します。総当たり全体の勝率だけでは昇格させません。
+
+新版は `RenjuLeague/Candidates/` へ検証済み候補として置き、対局が終わりエンジン停止を確認してから登録先を更新します。実行中の本体は上書きしません。登録する思考エンジンは1件で、既存のエントリー名と利用者のオプション編集は更新時にも保持します。別のエントリーや囲碁・将棋の登録は残します。ゲームオアシスの登録画面に反映されない場合は画面を開き直してください。
+
+`sourceRepository` を指定すると、コネクターと一緒にソース監視が動きます（PowerShell 7 と .NET SDK が必要）。新しい**コミット済みで作業ツリーがクリーンな版**を検出したとき、ソースとルールを固定したコピーからビルドし、9設定の適用・合法手・即勝ち・防御を検証してから候補へ入れます。取り込みは対局の合間です。監視ログは `CandidateBuildLogs/`、ソース固定版はロビーの `RenjuLeague/SourceSnapshots/` に残します。現在の未コミット版を一度だけ評価するときは、明示して次を実行します。
+
+```powershell
+./scripts/Publish-LeagueCandidate.ps1 -SourceRepository ../KifuwarabeRenjuSilicone -AllowWorkingTreeSnapshot
+```
+
+オプション比較・リーグの検証は `OasisRenju.Connectors.Local.LeagueChecks`、実際の GameOasis 4.6.0 配布DLLとの検証は `OasisRenju.Connectors.Local.HostCompatibilityChecks --league <パッケージ>` で行います。`leagueEnabled: false` は旧切替方式の互換モードです。そのパッケージを必要とする開発検証だけ `Publish-LocalConnector.ps1 -IncludeLegacySwitching` を指定します。
+
+### 0.1.1 以前の切替方式
+
 0.1.1 では、切替処理と対局用の JSON 補助型を共有ソースからコネクター専用の `OasisRenju.EngineSwitching.dll` へビルドします。ホストが読み込んだ同名型の別 ABI を使わないよう、GUI モジュールはこの私有アセンブリーを別名参照します。これにより、GameOasis 4.6.0 配布版での `EngineLaunch.get_Process()` の MissingMethodException と `LocalApplicationRequest.Json` の MissingFieldException を防ぎます。共有 GUI 契約は引き続きホストのものを利用します。
 
 ホスト互換チェックは、開発中の共有プロジェクトではなく、実際の GameOasis 配布フォルダーの DLL を指定してビルドします。既存の切替要求を適用し、画面なしの2局完了と停止まで確認します。

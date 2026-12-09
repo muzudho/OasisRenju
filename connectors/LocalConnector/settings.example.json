@@ -1,5 +1,10 @@
 {
   "schemaVersion": 1,
+  "leagueEnabled": true,
+  "selectAllEntries": true,
+  "entryIds": [],
+  "gameOasisDataDirectory": "C:/Users/muzud/AppData/Local/KifuwarabeGo2026",
+  "sourceRepository": "D:/github.com/muzudho/KifuwarabeRenjuSilicone",
   "slots": [2, 3],
   "intervalSeconds": 1800,
   "jitterSeconds": 120,
