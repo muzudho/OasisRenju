@@ -15,10 +15,13 @@ internal static class CandidateInbox
         foreach(var entry in entries.OfType<JsonObject>())
         {
             if(entry["kind"]?.ToString() is not("computer" or "1") || !engines.TryGetValue(entry["engineProfileId"]?.GetValue<string>()??"",out var engine))continue;
-            string executable=engine["executablePath"]!.GetValue<string>();
+            string catalogDirectory=Path.GetDirectoryName(Path.GetFullPath(engineFile))!;
+            string executable=Path.GetFullPath(engine["executablePath"]!.GetValue<string>(),catalogDirectory);
+            string? workingDirectory=engine["workingDirectory"]?.GetValue<string>();
+            workingDirectory=string.IsNullOrWhiteSpace(workingDirectory)?Path.GetDirectoryName(executable):Path.GetFullPath(workingDirectory,catalogDirectory);
             if(!Path.GetFileNameWithoutExtension(executable).Contains("Renju",StringComparison.OrdinalIgnoreCase) && engine["verifiedEngineProtocols"]?["renju-json-v1"] is null)continue;
             var options=(entry["engineOptionOverrides"] as JsonObject)?.ToDictionary(p=>p.Key,p=>p.Value?.GetValue<string>()??"");
-            result.Add(new(entry["id"]!.GetValue<string>(),entry["displayName"]!.GetValue<string>(),executable,engine["arguments"]?.GetValue<string>()??"",engine["workingDirectory"]?.GetValue<string>(),options));
+            result.Add(new(entry["id"]!.GetValue<string>(),entry["displayName"]!.GetValue<string>(),executable,engine["arguments"]?.GetValue<string>()??"",workingDirectory,options));
         }
         return result.ToArray();
     }

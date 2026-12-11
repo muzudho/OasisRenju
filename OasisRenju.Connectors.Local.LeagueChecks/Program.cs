@@ -4,6 +4,26 @@ using OasisRenju.Rules;
 using RMove=OasisRenju.Rules.Move;
 
 void Check(bool ok,string message){if(!ok)throw new Exception(message);Console.WriteLine("PASS "+message);}
+if(args is ["--catalog-paths"])
+{
+    string catalogRoot=Path.GetFullPath("artifacts/catalog-path-check-"+Guid.NewGuid().ToString("N"));
+    string engine=Path.Combine(catalogRoot,"RenjuLeague","payload","KifuwarabeRenjuSilicone.exe");
+    CandidateInbox.Register(catalogRoot,engine,"path fixture");
+    string catalog=Path.Combine(catalogRoot,"GtpEngines","gtp-engine-list.json");
+    var document=JsonNode.Parse(File.ReadAllText(catalog))!;
+    var row=document["engines"]![0]!.AsObject();
+    row["executablePath"]=Path.GetRelativePath(Path.GetDirectoryName(catalog)!,engine);
+    row["workingDirectory"]=Path.GetRelativePath(Path.GetDirectoryName(catalog)!,Path.GetDirectoryName(engine)!);
+    SwitchingSlots.Atomic(catalog,document);
+    var entries=CandidateInbox.Read(catalogRoot);
+    Check(entries.Length==9&&entries.All(e=>e.Executable==engine),"relative executable uses catalog directory instead of process directory");
+    Check(entries.All(e=>e.WorkingDirectory==Path.GetDirectoryName(engine)),"relative working directory uses catalog directory");
+    row.Remove("workingDirectory");SwitchingSlots.Atomic(catalog,document);
+    Check(CandidateInbox.Read(catalogRoot).All(e=>e.WorkingDirectory==Path.GetDirectoryName(engine)),"missing working directory defaults to executable directory");
+    row["executablePath"]=engine;SwitchingSlots.Atomic(catalog,document);
+    Check(CandidateInbox.Read(catalogRoot).All(e=>e.Executable==engine),"absolute executable remains unchanged");
+    return;
+}
 if(args is ["--legacy",var legacyEngine,var legacyRecord])
 {
     await using(var plain=new EngineClient(new("legacy",Path.GetFullPath(legacyEngine)),_=>{}))

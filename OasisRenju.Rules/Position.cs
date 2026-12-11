@@ -43,6 +43,14 @@ public sealed class Position
         return verdict;
     }
 
+    public Position Copy()
+    {
+        var copy = new Position { Result = Result, passes = passes };
+        cells.CopyTo(copy.cells, 0);
+        copy.Moves.AddRange(Moves);
+        return copy;
+    }
+
     public static Position FromMoves(IEnumerable<Move> moves)
     {
         var p = new Position();
