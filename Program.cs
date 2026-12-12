@@ -1,4 +1,5 @@
 using GameOasis.Shared.LocalApplications;
+using GameOasis.Shared.GameRecords;
 
 internal static class Program
 {
@@ -17,8 +18,12 @@ internal static class Program
         }
         finally { AppLog.Stop(Environment.ExitCode); }
     }
+    private static bool ReportLocalFolders() => RecordFolderReportWriter.TryPublish("reports/oasisrenju-local/record-folders.json",
+        [("default", "ローカル対局", LocalMatch.DefaultRecordRoot), ("continuous", "連続対局", WaterBoardGame.ContinuousRecordRoot)]);
+
     private static void Run(string[] args)
     {
+        if (args is ["--report-record-folders"]) { Environment.ExitCode = ReportLocalFolders() ? 0 : 1; return; }
         if (args is ["--checks"]) { BoardRecord.Check(); return; }
         if (args is ["--deploy-slot", var slot, "--source", var source, "--switch-root", var switchRoot])
         {
@@ -66,6 +71,7 @@ internal static class Program
         else if (args is ["--capture-continuous-room", var continuousSetup]) { capture = Path.GetFullPath(continuousSetup); room = true; selfPlay = true; continuousMode = true; }
         else if (!room && engines is null && args is not ["--demo"] && args is not ["--board"])
             throw new ArgumentException("Usage: OasisRenju [--local-match | --self-play [--headless --games N --output folder] | --board | --demo | --capture <png> | --capture-room <png> | --play-smoke <png> | --checks]");
+        if (room && capture is null) ReportLocalFolders();
         WaterBoardGame? game = null;
         bool failed = false;
         try

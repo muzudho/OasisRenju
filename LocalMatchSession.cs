@@ -35,6 +35,7 @@ internal sealed class LocalMatch : IDisposable
     public bool Busy => pending is not null;
     public bool Paused { get; private set; }
     public bool HumanTurn => Result is null && initialized && !Busy && sides[Position.Turn - 1].Engine is null;
+    internal static string DefaultRecordRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OasisRenju", "LocalMatch", "Records");
     public string RecordDirectory { get; }
     public bool EnginesStopped => shutdown?.IsCompleted == true;
     private readonly CancellationTokenSource cancel = new();
@@ -60,7 +61,7 @@ internal sealed class LocalMatch : IDisposable
         ArgumentOutOfRangeException.ThrowIfNegative(moveDelayMilliseconds);
         this.moveDelayMilliseconds = moveDelayMilliseconds;
         sides = [new(1, blackEngine), new(2, whiteEngine)];
-        RecordDirectory = directory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OasisRenju", "LocalMatch", "Records", DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..8]);
+        RecordDirectory = directory ?? Path.Combine(DefaultRecordRoot, DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..8]);
         AppLog.Write("match.created", new { HumanColour, mode = IsSelfPlay ? "engine-engine" : "human-engine", black = sides[0].Name, white = sides[1].Name, recordDirectory = RecordDirectory });
         Save(final: false);
         pending = Task.Run(async () =>

@@ -4,5 +4,5 @@
     <GameOasisRoot Condition="'$(GameOasisRoot)' == ''">$(MSBuildThisFileDirectory)../../KifuwarabeGo2026</GameOasisRoot>
   </PropertyGroup>
   <!-- A private assembly: host versions of these implementation types are not an ABI contract. -->
-  <ItemGroup><Compile Include="$(GameOasisRoot)/GameOasis.Shared/EngineSwitching/EngineSwitchController.cs;$(GameOasisRoot)/GameOasis.Shared/EngineSwitching/EngineLaunch.cs;$(GameOasisRoot)/GameOasis.Shared/LocalApplications/LocalApplication.cs" LinkBase="Shared" /></ItemGroup>
+  <ItemGroup><Compile Include="$(GameOasisRoot)/GameOasis.Shared/EngineSwitching/EngineSwitchController.cs;$(GameOasisRoot)/GameOasis.Shared/EngineSwitching/EngineLaunch.cs;$(GameOasisRoot)/GameOasis.Shared/LocalApplications/LocalApplication.cs;$(GameOasisRoot)/GameOasis.Shared/GameRecords/GameRecordFolderSource.cs" LinkBase="Shared" /></ItemGroup>
 </Project>

@@ -18,6 +18,8 @@ internal sealed partial class WaterBoardGame
     private readonly Rectangle backToSetup = new(934, 738, 160, 36);
     private static string Short(string s, int count) => s.Length <= count ? s : s[..(count - 1)] + "…";
 
+    internal static string ContinuousRecordRoot => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OasisRenju", "LocalMatch", "Continuous");
+
     private void InitializeRoom(IReadOnlyList<EngineSpec>? engines)
     {
         roomSetup = true;
@@ -40,7 +42,7 @@ internal sealed partial class WaterBoardGame
                 string wrapper = SwitchingSlots.Wrapper ?? throw new FileNotFoundException("連珠用切替ラッパーが見つかりません。配置を作り直してください。");
                 var engine = EngineSpec.Default() ?? throw new FileNotFoundException("初期設定用の Silicone がありません。");
                 SwitchingSlots.Bootstrap(SwitchingSlots.DefaultRoot, engine);
-                series = new(SwitchingSlots.DefaultRoot, wrapper, System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OasisRenju", "LocalMatch", "Continuous"), PairPresets[pairPreset]);
+                series = new(SwitchingSlots.DefaultRoot, wrapper, ContinuousRecordRoot, PairPresets[pairPreset]);
                 series.Tick();
                 if (series.Error is not null) throw new InvalidOperationException(series.Error);
                 match = series.Match;

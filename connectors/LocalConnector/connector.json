@@ -1,8 +1,9 @@
 {
+  "gameRecordFolders": { "relativeTo": "lobbyData", "file": "reports/oasisrenju-connector/record-folders.json" },
   "schemaVersion": 1,
   "id": "io.github.muzudho.oasisrenju.connectors.local",
   "displayName": "連珠ローカル対局コネクター",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "executable": "OasisRenju.Connectors.Local.Host.exe",
   "protocol": "RENJU",
   "transport": "game-oasis.renju-stdio.v1",

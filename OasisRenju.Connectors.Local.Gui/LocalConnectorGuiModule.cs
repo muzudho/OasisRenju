@@ -43,7 +43,7 @@ public sealed class LocalConnectorGuiModule : IConnectorGuiModule, IDisposable
     {
         host = context;
         context.RegisterConnection(ConnectionId, Activity, connector.StopAsync, Dispose);
-        try { settings = LocalConnectorSettings.Load(settingsPath); settings.Validate(); }
+        try { settings = LocalConnectorSettings.Load(settingsPath); settings.Validate(); settings.PublishRecordFolders(); }
         catch (Exception e) when (e is not OutOfMemoryException) { message = "設定を確認してください: " + e.Message; }
         if(settings.LeagueEnabled){start.Bounds=new(170,850,410,64);stop.Bounds=new(610,850,300,64);watch.Bounds=new(940,850,300,64);import.Bounds=new(970,930,650,50);}
     }

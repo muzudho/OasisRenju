@@ -3,7 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="../OasisRenju.Rules/OasisRenju.Rules.csproj" />
     <Compile Include="../BoardRecord.cs;../LocalMatch.cs;../LocalMatchSession.cs;../GameOasisRegistration.cs;../DiagnosticLog.cs;../HeadlessSelfPlay.cs" />
-    <Compile Include="../../KifuwarabeGo2026/GameOasis.Shared/LocalApplications/LocalApplication.cs" />
+    <Compile Include="../../KifuwarabeGo2026/GameOasis.Shared/LocalApplications/LocalApplication.cs;../../KifuwarabeGo2026/GameOasis.Shared/GameRecords/GameRecordFolderSource.cs" />
     <Compile Include="../SwitchingSlots.cs;../ArticleCandidates.cs;../ContinuousMatches.cs;../AutoPromotion.cs;../LeagueMatches.cs;../CandidateInbox.cs" />
     <Compile Include="../../KifuwarabeGo2026/GameOasis.Shared/EngineSwitching/EngineSwitchController.cs;../../KifuwarabeGo2026/GameOasis.Shared/EngineSwitching/EngineLaunch.cs" />
   </ItemGroup>

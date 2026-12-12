@@ -1,6 +1,7 @@
 namespace OasisRenju.Connectors.Local.Gui;
 
 using System.Text.Json;
+using GameOasis.Shared.GameRecords;
 
 public sealed record LocalConnectorSettings
 {
@@ -30,6 +31,8 @@ public sealed record LocalConnectorSettings
             throw new InvalidDataException("保存先は絶対パスで指定してください。");
         if(EntryIds is null || EntryIds.Distinct().Count()!=EntryIds.Length || EntryIds.Length>9 || !Path.IsPathFullyQualified(GameOasisDataDirectory))throw new InvalidDataException("リーグ参加者は重複なしで最大9名です。");
     }
+    public bool PublishRecordFolders() => RecordFolderReportWriter.TryPublish("reports/oasisrenju-connector/record-folders.json",
+        [("default", LeagueEnabled ? "自己対局リーグ" : "連続対局", OutputDirectory)]);
     public void Save(string path) { Validate(); SwitchingSlots.Atomic(path, this); }
 }
 
@@ -74,6 +77,7 @@ public sealed class LocalConnector : IDisposable
                 }
                 try
                 {
+                    settings.PublishRecordFolders();
                     log = new DiagnosticLog(Path.Combine(settings.OutputDirectory, "ConnectorLogs"));
                     log.Write("connector.started", new { settings.Slots, settings.IntervalSeconds, settings.JitterSeconds, settings.OutputDirectory, settings.SwitchRoot });
                     if(settings.LeagueEnabled)
