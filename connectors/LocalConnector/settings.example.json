@@ -9,5 +9,6 @@
   "intervalSeconds": 1800,
   "jitterSeconds": 120,
   "switchRoot": "C:/Users/muzud/AppData/Local/OasisRenju/EngineSwitch",
-  "outputDirectory": "Z:/muzudho-with-ai-agent/OasisRenju/LocalMatch/Continuous"
+  "outputDirectory": "Z:/muzudho-with-ai-agent/OasisRenju/LocalMatch/Continuous",
+  "secondaryOutputDirectory": "C:/Users/muzud/AppData/Local/OasisRenju/LocalMatch/Continuous"
 }

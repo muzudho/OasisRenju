@@ -5,8 +5,9 @@ using GameOasis.Shared.Gui.Connectors;
 using Microsoft.Xna.Framework;
 using StationeryUI.Platform;
 
-bool leagueMode=args is ["--league",_];
-if (args.Length != 1 && !leagueMode) throw new ArgumentException("Expected [--league] connector package directory");
+bool fallback=args is ["--league-fallback",_];
+bool leagueMode=fallback || args is ["--league",_];
+if (args.Length != 1 && !leagueMode) throw new ArgumentException("Expected [--league|--league-fallback] connector package directory");
 string package = Path.GetFullPath(args[^1]);
 string output = Path.GetFullPath("artifacts/host-abi-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(output);
@@ -19,8 +20,10 @@ File.WriteAllText(Path.Combine(shelf, "slots.json"), JsonSerializer.Serialize(ne
 string black = Path.Combine(shelf, "instances/black"); Directory.CreateDirectory(black);
 File.WriteAllText(Path.Combine(black, "engine-switch.json"), JsonSerializer.Serialize(new { schemaVersion = 1, primary = 2, engines }, json));
 File.WriteAllText(Path.Combine(black, "request-primary.json"), JsonSerializer.Serialize(new Dictionary<string,object> { ["request-primary"] = 1, ["request-id"] = Guid.NewGuid().ToString("N") }));
+string primary = fallback ? Path.Combine(output, "unavailable-primary") : records;
+if (fallback) File.WriteAllText(primary, "A file cannot be used as a directory.");
 string config = Path.Combine(output, "settings.local.json");
-File.WriteAllText(config, JsonSerializer.Serialize(new { schemaVersion = 1, leagueEnabled=leagueMode,gameOasisDataDirectory=Path.Combine(output,"lobby"),slots = new[] {2,3}, intervalSeconds = 2, jitterSeconds = 0, switchRoot = shelf, outputDirectory = records }, json));
+File.WriteAllText(config, JsonSerializer.Serialize(new { schemaVersion = 1, leagueEnabled=leagueMode,gameOasisDataDirectory=Path.Combine(output,"lobby"),slots = new[] {2,3}, intervalSeconds = 2, jitterSeconds = 0, switchRoot = shelf, outputDirectory = primary, secondaryOutputDirectory = fallback ? records : null }, json));
 string loadedConfig=Path.Combine(output,"lobby/RenjuConnector/settings.local.json");Directory.CreateDirectory(Path.GetDirectoryName(loadedConfig)!);File.Copy(config,loadedConfig);
 if(leagueMode)
 {
@@ -66,6 +69,15 @@ try
     {
         foreach(string record in Directory.EnumerateFiles(records,"record.json",SearchOption.AllDirectories))
         {var r=JsonNode.Parse(File.ReadAllText(record))!;if(r["players"]!["black"]!["engineSwitch"] is not null||r["players"]!["white"]!["engineSwitch"] is not null)throw new Exception("Unexpected switching wrapper");}
+        if (fallback)
+        {
+            var report = JsonNode.Parse(File.ReadAllText(Path.Combine(output, "lobby/reports/oasisrenju-connector/record-folders.json")))!;
+            var folders = report["folders"]!.AsArray();
+            if (folders.Count != 2 || folders[0]!["directory"]!.GetValue<string>() != primary ||
+                folders[1]!["directory"]!.GetValue<string>() != records ||
+                !Directory.EnumerateFiles(records, "record.json", SearchOption.AllDirectories).Any())
+                throw new Exception("Fallback did not save records or report both folders.");
+        }
         Console.WriteLine("PASS real host contracts: direct-entry league; two hidden games; no wrappers; stop completed");
         Console.WriteLine("HOST_LEAGUE_ABI_OK "+output);return;
     }

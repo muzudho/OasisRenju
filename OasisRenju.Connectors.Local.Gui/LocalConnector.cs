@@ -16,6 +16,7 @@ public sealed record LocalConnectorSettings
     public double JitterSeconds { get; init; } = 120;
     public string SwitchRoot { get; init; } = SwitchingSlots.DefaultRoot;
     public string OutputDirectory { get; init; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OasisRenju", "LocalMatch", "Continuous");
+    public string? SecondaryOutputDirectory { get; init; }
     public static string DefaultPath => Environment.GetEnvironmentVariable("GAMEOASIS_DATA_DIRECTORY") is { Length: > 0 } root
         ? Path.Combine(Path.GetFullPath(root), "RenjuConnector", "settings.local.json")
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OasisRenju", "Connector", "settings.local.json");
@@ -27,12 +28,37 @@ public sealed record LocalConnectorSettings
             throw new InvalidDataException("対象は1〜9系から重複なしで2系以上指定してください。");
         if (!double.IsFinite(IntervalSeconds) || !double.IsFinite(JitterSeconds) || JitterSeconds < 0 || IntervalSeconds <= JitterSeconds || IntervalSeconds > 31536000)
             throw new InvalidDataException("対局間隔はジッターより長く、1年以内にしてください。");
-        if (!Path.IsPathFullyQualified(SwitchRoot) || !Path.IsPathFullyQualified(OutputDirectory))
+        if (!Path.IsPathFullyQualified(SwitchRoot) || !Path.IsPathFullyQualified(OutputDirectory) ||
+            (!string.IsNullOrWhiteSpace(SecondaryOutputDirectory) && !Path.IsPathFullyQualified(SecondaryOutputDirectory)))
             throw new InvalidDataException("保存先は絶対パスで指定してください。");
         if(EntryIds is null || EntryIds.Distinct().Count()!=EntryIds.Length || EntryIds.Length>9 || !Path.IsPathFullyQualified(GameOasisDataDirectory))throw new InvalidDataException("リーグ参加者は重複なしで最大9名です。");
     }
-    public bool PublishRecordFolders() => RecordFolderReportWriter.TryPublish("reports/oasisrenju-connector/record-folders.json",
-        [("default", LeagueEnabled ? "自己対局リーグ" : "連続対局", OutputDirectory)]);
+    public bool PublishRecordFolders()
+    {
+        var label = LeagueEnabled ? "自己対局リーグ" : "連続対局";
+        var folders = new List<(string Id, string Label, string Directory)> { ("default", label, OutputDirectory) };
+        if (!string.IsNullOrWhiteSpace(SecondaryOutputDirectory))
+            folders.Add(("secondary", label + "（予備）", SecondaryOutputDirectory));
+        return RecordFolderReportWriter.TryPublish("reports/oasisrenju-connector/record-folders.json", folders);
+    }
+
+    internal string ResolveOutputDirectory()
+    {
+        if (string.IsNullOrWhiteSpace(SecondaryOutputDirectory)) return OutputDirectory;
+        try
+        {
+            Directory.CreateDirectory(OutputDirectory);
+            var probe = Path.Combine(OutputDirectory, ".oasis-renju-" + Guid.NewGuid().ToString("N") + ".tmp");
+            using var stream = new FileStream(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+            stream.WriteByte(0);
+            stream.Flush();
+            return OutputDirectory;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return SecondaryOutputDirectory;
+        }
+    }
     public void Save(string path) { Validate(); SwitchingSlots.Atomic(path, this); }
 }
 
@@ -78,6 +104,7 @@ public sealed class LocalConnector : IDisposable
                 try
                 {
                     settings.PublishRecordFolders();
+                    settings = settings with { OutputDirectory = settings.ResolveOutputDirectory() };
                     log = new DiagnosticLog(Path.Combine(settings.OutputDirectory, "ConnectorLogs"));
                     log.Write("connector.started", new { settings.Slots, settings.IntervalSeconds, settings.JitterSeconds, settings.OutputDirectory, settings.SwitchRoot });
                     if(settings.LeagueEnabled)

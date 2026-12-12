@@ -45,7 +45,7 @@ dotnet artifacts/host-abi-check-bin/OasisRenju.Connectors.Local.HostCompatibilit
 
 保護ソフトが切替ラッパーとエンジンをそれぞれ起動検査する場合に備え、初期化だけ最大5分待ちます。接続状況には待機中と起動待ちの説明を出し、その間も停止できます。着手の応答期限は15秒のままです。5分で初期化できなければエラーとして停止し、棋譜と通信ログを残します。
 
-設定は `%LOCALAPPDATA%/OasisRenju/Connector/settings.local.json`。停止中に［設定 JSON を読み込む］から保存先・系統・間隔を変更できます。同梱の `settings.example.json` は NAS `Z:/muzudho-with-ai-agent/OasisRenju/LocalMatch/Continuous` の例です。環境に合わせて絶対パスを修正してください。既存棋譜は自動移動せず、新規保存先の棋譜だけを記事候補・昇格の集計に使います。既存の保存先は `%LOCALAPPDATA%/OasisRenju/LocalMatch/Continuous/`、コネクターの診断ログはその中の `ConnectorLogs/` です。
+設定は `%LOCALAPPDATA%/OasisRenju/Connector/settings.local.json`。停止中に［設定 JSON を読み込む］から保存先・系統・間隔を変更できます。同梱の `settings.example.json` は NAS `Z:/muzudho-with-ai-agent/OasisRenju/LocalMatch/Continuous` の例です。環境に合わせて絶対パスを修正してください。対局開始時に `outputDirectory` に書き込めなければ、任意の `secondaryOutputDirectory` に切り替えます。保存先は停止して再開するまで固定され、棋譜保存先レポートには両方を掲載します。既存棋譜は自動移動せず、セッションで使用する保存先の棋譜を記事候補・昇格の集計に使います。既存の保存先は `%LOCALAPPDATA%/OasisRenju/LocalMatch/Continuous/`、コネクターの診断ログはその中の `ConnectorLogs/` です。
 
 実パッケージのロードと、描画・画面更新なしでの2局完了、観戦の開閉、黒白別プロセス、二重起動の拒否、停止・棋譜の合法再生は次のチェックで検証します。
 
