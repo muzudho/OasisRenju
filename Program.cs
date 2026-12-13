@@ -23,6 +23,11 @@ internal static class Program
 
     private static void Run(string[] args)
     {
+        if (args is [LeagueGameRequest.Command, var leagueRequest])
+        {
+            Environment.ExitCode = LocalLeague.RunMatch(leagueRequest, LeagueMatchService.Play).GetAwaiter().GetResult();
+            return;
+        }
         if (args is ["--report-record-folders"]) { Environment.ExitCode = ReportLocalFolders() ? 0 : 1; return; }
         if (args is ["--checks"]) { BoardRecord.Check(); return; }
         if (args is ["--deploy-slot", var slot, "--source", var source, "--switch-root", var switchRoot])
@@ -53,7 +58,8 @@ internal static class Program
         bool continuousMode = args is ["--continuous"];
         bool room = args.Length == 0 || args is ["--local-match"] || selfPlay || continuousMode;
         IReadOnlyList<EngineSpec>? engines = null;
-        if (args.Length is 2 or 4 && args[0] == "--game-oasis-launch")
+        bool launchedByLobby = args.Length is 2 or 4 && args[0] == "--game-oasis-launch";
+        if (launchedByLobby)
         {
             if (args.Length == 4 && args[2] != "--capture") throw new ArgumentException("Expected --game-oasis-launch <request> [--capture <png>]");
             var requestPath = args[1];
@@ -77,7 +83,7 @@ internal static class Program
         try
         {
             AppLog.Write("graphics.construct.begin");
-            game = new(args.Contains("--demo") || (capture is not null && !room), capture, room, engines, playSmoke, selfPlay || continuousMode, continuousMode);
+            game = new(args.Contains("--demo") || (capture is not null && !room), capture, room, engines, playSmoke, selfPlay || continuousMode, continuousMode, launchedByLobby);
             AppLog.Write("graphics.run.begin");
             game.Run();
             AppLog.Write("graphics.run.end");

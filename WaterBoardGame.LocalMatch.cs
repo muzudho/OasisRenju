@@ -5,6 +5,7 @@ using Rectangle = Microsoft.Xna.Framework.Rectangle;
 internal sealed partial class WaterBoardGame
 {
     private readonly List<EngineSpec> roomEngines = [];
+    private readonly bool launchedByLobby;
     private int blackEngine, whiteEngine, activeSeat = 2, humanColour = 1;
     private bool roomSetup, playSmoke, selfPlay, continuous;
     private int pairPreset;
@@ -52,6 +53,23 @@ internal sealed partial class WaterBoardGame
         }
         AppLog.Write("ui.match.start", new { humanColour, selfPlay, black = roomEngines[blackEngine].Name, white = roomEngines[whiteEngine].Name });
         string? recordDirectory = playSmoke && capture is not null ? System.IO.Path.Combine(System.IO.Path.GetDirectoryName(capture)!, "smoke-records", Guid.NewGuid().ToString("N")) : null;
+        if (recordDirectory is null && launchedByLobby)
+        {
+            const string roomId = "local-app:io.github.muzudho.oasisrenju.local-match";
+            var storage = GameOasis.Shared.GameRecords.GameRecordStorage.Read(roomId, "Renju");
+            try
+            {
+                if (storage.TryUsePrimary(out var primary))
+                    recordDirectory = System.IO.Path.Combine(primary, DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..8]);
+                GameOasis.Shared.GameRecords.GameRecordStorage.ReportUsedDirectory(roomId,
+                    recordDirectory is null ? LocalMatch.DefaultRecordRoot : System.IO.Path.GetDirectoryName(recordDirectory)!);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                setupNotice = error.Message;
+                return;
+            }
+        }
         match = new(selfPlay || humanColour != 1 ? roomEngines[blackEngine] : null, selfPlay || humanColour != 2 ? roomEngines[whiteEngine] : null, directory: recordDirectory, moveDelayMilliseconds: selfPlay ? 350 : 0);
         record = match.Record; roomSetup = false; rippleStart = -10;
     }

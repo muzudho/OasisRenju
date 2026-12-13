@@ -32,8 +32,9 @@ internal sealed partial class WaterBoardGame : Game
     private readonly Rectangle[] buttons = [new(92, 790, 116, 36), new(218, 790, 116, 36), new(344, 790, 116, 36), new(470, 790, 182, 36)];
     private readonly Rectangle demoButton = new(760, 686, 160, 40), clearButton = new(934, 686, 160, 40);
 
-    public WaterBoardGame(bool demo, string? capture, bool localMatch = false, IReadOnlyList<EngineSpec>? engines = null, bool playSmoke = false, bool engineSelfPlay = false, bool continuousMode = false)
+    public WaterBoardGame(bool demo, string? capture, bool localMatch = false, IReadOnlyList<EngineSpec>? engines = null, bool playSmoke = false, bool engineSelfPlay = false, bool continuousMode = false, bool launchedByLobby = false)
     {
+        this.launchedByLobby = launchedByLobby;
         this.capture = capture;
         this.playSmoke = playSmoke;
         selfPlay = engineSelfPlay;

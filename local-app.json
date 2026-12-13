@@ -1,7 +1,9 @@
 {
   "gameRecordFolders": { "relativeTo": "lobbyData", "file": "reports/oasisrenju-local/record-folders.json" },
   "schemaVersion": 1,
-  "version": "0.4.0",
+  "localLeagueGame": "Renju",
+  "gameRecordFolderKey": "Renju",
+  "version": "0.4.2",
   "minimumGameOasisVersion": "4.6.0",
   "id": "io.github.muzudho.oasisrenju.local-match",
   "title": "連珠ローカルマッチ",

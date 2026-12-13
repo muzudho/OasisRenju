@@ -5,7 +5,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>0.4.1</Version>
+    <Version>0.4.2</Version>
     <GameOasisRoot Condition="'$(GameOasisRoot)' == ''">$(MSBuildThisFileDirectory)../KifuwarabeGo2026</GameOasisRoot>
   </PropertyGroup>
   <ItemGroup>
@@ -14,7 +14,8 @@
     <!-- Same public launch contract used by OasisShogi; no platform implementation is copied. -->
     <Compile Include="$(GameOasisRoot)/GameOasis.Shared/LocalApplications/LocalApplication.cs" Link="Integration/LocalApplication.cs" />
     <Compile Include="$(GameOasisRoot)/GameOasis.Shared/EngineSwitching/EngineSwitchController.cs;$(GameOasisRoot)/GameOasis.Shared/EngineSwitching/EngineLaunch.cs" LinkBase="Integration" />
-    <Compile Include="$(GameOasisRoot)/GameOasis.Shared/GameRecords/GameRecordFolderSource.cs;$(GameOasisRoot)/GameOasis.Shared/GameRecords/RecordFolderReportWriter.cs" LinkBase="Integration" />
+    <Compile Include="$(GameOasisRoot)/GameOasis.Shared/GameRecords/GameRecordStorage.cs;$(GameOasisRoot)/GameOasis.Shared/GameRecords/GameRecordFolderSource.cs;$(GameOasisRoot)/GameOasis.Shared/GameRecords/RecordFolderReportWriter.cs" LinkBase="Integration" />
+    <Compile Include="../KifuwarabeGo2026/GameOasis.Shared/LocalApplications/LocalLeague.cs" Link="Integration/LocalLeague.cs" />
     <None Update="local-app.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" />
   </ItemGroup>

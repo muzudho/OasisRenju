@@ -30,6 +30,7 @@ internal sealed class LocalMatch : IDisposable
     public string PlayerName(int colour) => sides[colour - 1].Name;
     public int? ProcessId(int colour) => sides[colour - 1].Client?.ProcessId;
     public string? Result { get; private set; }
+    public string? RecordStorageError { get; private set; }
     public string Notice { get; private set; } = "エンジンの起動待ちです（最大5分・停止できます）";
     public bool IsInitializing => !initialized && Result is null;
     public bool Busy => pending is not null;
@@ -204,9 +205,15 @@ internal sealed class LocalMatch : IDisposable
                 startedAt, updatedAt = DateTimeOffset.Now, endedAt = final ? DateTimeOffset.Now : (DateTimeOffset?)null, sessionLog = AppLog.CurrentPath
             }, LocalApplicationRequest.Json));
             File.Move(temporary, path, true); saved = final;
+            if (final) RecordStorageError = null;
             if (final) AppLog.Write("match.saved", new { path, Result });
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { AppLog.Error("match.save.failed", e); Notice += " / 保存失敗: " + e.Message; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            if (final) RecordStorageError = e.Message;
+            AppLog.Error("match.save.failed", e);
+            Notice += " / 保存失敗: " + e.Message;
+        }
     }
     private static string ColourName(int colour) => colour == 1 ? "黒" : "白";
     public void Dispose()
