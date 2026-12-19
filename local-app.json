@@ -1,6 +1,7 @@
 {
   "gameRecordFolders": { "relativeTo": "lobbyData", "file": "reports/oasisrenju-local/record-folders.json" },
   "schemaVersion": 1,
+  "lobbyBadge": "RENJU-JSON-V1",
   "localLeagueGame": "Renju",
   "gameRecordFolderKey": "Renju",
   "version": "0.4.2",
