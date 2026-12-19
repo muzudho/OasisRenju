@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "lobbyBadge": "RENJU-JSON-V1",
   "localLeagueGame": "Renju",
-  "localLeague": {"gameKey":"Renju","displayName":"連珠","engineProtocol":"renju-json-v1","firstPlayer":"黒","secondPlayer":"白","hourlyStartMinute":30,"protocolLabel":"renju-json-v1"},
+  "localLeague": {"gameKey":"Renju","displayName":"連珠","engineProtocol":"renju-json-v1","firstPlayer":"黒","secondPlayer":"白","hourlyStartMinute":30,"protocolLabel":"renju-json-v1","providesEngineProtocolCheck":true},
   "gameRecordFolderKey": "Renju",
   "version": "0.4.2",
   "minimumGameOasisVersion": "4.6.0",

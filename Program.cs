@@ -12,7 +12,7 @@ internal static class Program
         {
             AppLog.Error("app.fatal", error);
             var errorPath = AppLog.SaveLastError(error);
-            if (args.Any(a => a.Contains("register") || a.Contains("capture") || a.Contains("smoke") || a is "--checks" or "--headless" or "--deploy-slot" or "--request-primary")) Console.Error.WriteLine(error);
+            if (args.Contains(EngineProtocolServiceRequest.Command) || args.Any(a => a.Contains("register") || a.Contains("capture") || a.Contains("smoke") || a is "--checks" or "--headless" or "--deploy-slot" or "--request-primary")) Console.Error.WriteLine(error);
             else System.Windows.Forms.MessageBox.Show($"{error.GetBaseException().Message}\n\n詳細ログ：\n{errorPath ?? AppLog.CurrentPath ?? "保存できませんでした"}", "OasisRenju", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
             Environment.ExitCode = 1;
         }
@@ -23,6 +23,11 @@ internal static class Program
 
     private static void Run(string[] args)
     {
+        if (args is [EngineProtocolServiceRequest.Command, var protocolRequest])
+        {
+            Environment.ExitCode = LocalApplicationEngineProtocolService.RunAsync(protocolRequest, LeagueEngineProtocol.Id, LeagueEngineProtocol.CheckAsync).GetAwaiter().GetResult();
+            return;
+        }
         if (args is [LeagueGameRequest.Command, var leagueRequest])
         {
             Environment.ExitCode = LocalLeague.RunMatch(leagueRequest, LeagueMatchService.Play).GetAwaiter().GetResult();
